@@ -14,7 +14,9 @@ let S = 3;
 
 function resize() {
   const fit = Math.min(innerWidth / VW, innerHeight / VH);
-  S = fit >= 1 ? Math.floor(fit) : fit;
+  // Whole-number scaling keeps pixels crisp on desktop; on phones fill the screen instead.
+  const touch = !!(document.body && document.body.classList.contains('touch'));
+  S = touch || fit < 1 ? fit : Math.floor(fit);
   screen.width = Math.round(VW * S);
   screen.height = Math.round(VH * S);
 }
@@ -332,7 +334,8 @@ const CHAR_KEYS = Object.keys(CHARACTERS);
 // It must set L.done when the chapter is won and call startOutro() when finished.
 const MODES = {};
 const game = { state: 'title', t: 0, sel: 0, charKey: 'gutten', levelIndex: 0, stateT: 0, card: null,
-  crawl: new URLSearchParams(location.search).has('crawl'), crawlScroll: 0, crawlMax: Infinity };
+  // Story texts scroll like credits; ?nocrawl shows the old parchment cards.
+  crawl: !new URLSearchParams(location.search).has('nocrawl'), crawlScroll: 0, crawlMax: Infinity };
 let L = null;
 
 function setState(s) { game.state = s; game.stateT = 0; game.crawlScroll = 0; game.crawlMax = Infinity; }
@@ -348,6 +351,14 @@ function crawlReady() {
   if (!game.crawl || game.crawlScroll >= game.crawlMax) return true;
   game.crawlScroll = game.crawlMax;
   return false;
+}
+// Enter or a tap skips to the end of the text, then continues; ▲/space/A (held to
+// fast-forward) also continues once the text has finished.
+function crawlContinue(minT) {
+  if (game.stateT <= minT) return false;
+  if (!game.crawl) return okPressed();
+  if (pressed.has('ok') || tap) return crawlReady();
+  return pressed.has('jump') && game.crawlScroll >= game.crawlMax;
 }
 
 // ---------- entities ----------
@@ -1125,8 +1136,7 @@ function step() {
       break;
     case 'intro':
       crawlStep();
-      if (game.stateT > 20 && pressed.has('ok') && crawlReady()) setState('play');
-      else if (!game.crawl && game.stateT > 20 && okPressed()) setState('play');
+      if (crawlContinue(20)) setState('play');
       break;
     case 'play':
       if (pressed.has('esc')) { setState('pause'); break; }
@@ -1140,13 +1150,11 @@ function step() {
       break;
     case 'outro':
       crawlStep();
-      if (game.stateT > 30 && pressed.has('ok') && crawlReady()) afterOutro();
-      else if (!game.crawl && game.stateT > 30 && okPressed()) afterOutro();
+      if (crawlContinue(30)) afterOutro();
       break;
     case 'end':
       crawlStep();
-      if (game.stateT > 30 && pressed.has('ok') && crawlReady()) setState('title');
-      else if (!game.crawl && game.stateT > 30 && okPressed()) setState('title');
+      if (crawlContinue(30)) setState('title');
       break;
   }
   tap = null;
@@ -1963,12 +1971,14 @@ function drawCrawl(card, footer) {
   font(4.4 * S, 'bold');
   const done = game.crawlScroll >= game.crawlMax;
   sx.fillStyle = done ? (Math.floor(game.t / 30) % 2 ? '#f3ead2' : '#c8bfa6') : 'rgba(200,191,166,0.7)';
-  sx.fillText(done ? (footer || 'Trykk Enter') : 'Hold ▲ / mellomrom for å spole · Enter for å hoppe over', screen.width / 2, screen.height - 6 * S);
+  const touch = document.body && document.body.classList.contains('touch');
+  const skip = touch ? 'Hold A for å spole · trykk på skjermen for å hoppe over' : 'Hold ▲ / mellomrom for å spole · Enter for å hoppe over';
+  sx.fillText(done ? (touch ? 'Trykk på skjermen for å fortsette' : footer || 'Trykk Enter') : skip, screen.width / 2, screen.height - 6 * S);
   sx.textAlign = 'left';
 }
 
-function drawCard(card, footer) {
-  if (game.crawl) return drawCrawl(card, footer);
+function drawCard(card, footer, still) {
+  if (game.crawl && !still) return drawCrawl(card, footer);
   sx.fillStyle = 'rgba(14,17,26,0.72)';
   sx.fillRect(0, 0, screen.width, screen.height);
   const w = Math.min(screen.width * 0.86, 300 * S), x = (screen.width - w) / 2;
@@ -2127,6 +2137,6 @@ function render() {
   if (game.state === 'intro') drawCard(game.card, 'Trykk Enter / mellomrom for å spille');
   if (game.state === 'outro') drawCard(game.card);
   if (game.state === 'pause') {
-    drawCard({ title: 'Pause', paras: ['Enter: fortsett   ·   Esc: tilbake til tittelskjermen'] }, ' ');
+    drawCard({ title: 'Pause', paras: ['Enter: fortsett   ·   Esc: tilbake til tittelskjermen'] }, ' ', true);
   }
 }

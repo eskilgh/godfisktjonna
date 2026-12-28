@@ -11,7 +11,7 @@ console.log(ev(`
   const out = ['before key: ' + music.current + ' unlocked=' + music.unlocked];
   audioInit(); steps(2);
   out.push('intro L9: ' + music.current);
-  steps(25); pressed.add('ok'); steps(5);
+  steps(25); pressed.add('ok'); steps(2); pressed.add('ok'); steps(5);
   out.push('play L9: ' + music.current);
   const goal = L.ents.find(e => e.type === 'goal');
   L.counts.rype = 4;

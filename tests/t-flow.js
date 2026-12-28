@@ -7,6 +7,7 @@ console.log(ev(`
   press('ok');            // select -> map (route animating)
   for (let i = 0; i < 300; i++) { step(); pressed.clear(); }
   press('ok');            // map -> intro card
+  press('ok');            // intro: skip to the end of the scrolling text
   press('ok');            // intro -> play
   seen.join(' > ') + ' | char ' + game.charKey + ' | level ' + L.def.id;
 `));

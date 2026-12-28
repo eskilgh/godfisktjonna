@@ -20,9 +20,9 @@ Then open http://127.0.0.1:8765/game/index.html. The server disables caching, so
 reload always picks up changes.
 
 Controls: ← → move, Space / ↑ jump (and act), ↓ enter doors, Esc pause, M sound on/off.
-On touch devices, on-screen buttons appear.
+On touch devices (held sideways), an NES-style four-way D-pad and an A button appear.
 
-Handy URLs while developing: `?level=N&play` (jump into chapter N), `?map=N` (chapter map),
+All chapters, maps and special spots are linked from `game/debug/`. Handy URLs while developing: `?level=N&play` (jump into chapter N), `?map=N` (chapter map),
 `&char=syttitall|bestefar` (pick Ingjald), `&crawl` (scrolling-text interludes, draft),
 `game/sound-test.html` (all sounds), `game/sprite-lab.html` (sprites).
 

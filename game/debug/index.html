@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debug · Godfisktjønna</title>
+<style>
+  body { margin: 0; padding: 24px; background: #1e2430; color: #e8e4d8; font: 15px/1.45 Georgia, serif; }
+  h1 { font-weight: normal; margin: 0 0 4px; }
+  p.sub { color: #a9b0bd; margin: 0 0 20px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 22px; padding: 12px 14px; background: #2a3140; border-radius: 8px; }
+  .opts label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  table { border-collapse: collapse; width: 100%; max-width: 1100px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #343c4c; vertical-align: top; }
+  th { color: #c8bfa6; font-weight: normal; }
+  td.ch { color: #8d95a3; width: 2em; }
+  a { color: #ffe14a; text-decoration: none; margin-right: 12px; white-space: nowrap; }
+  a:hover { text-decoration: underline; }
+  .extra a { color: #bfe0a0; }
+  h2 { font-weight: normal; color: #c8bfa6; margin: 28px 0 8px; font-size: 18px; }
+  ul { margin: 0; padding-left: 20px; }
+  li { margin: 4px 0; }
+  code { color: #c8bfa6; }
+</style>
+</head>
+<body>
+<h1>Debug · Godfisktjønna</h1>
+<p class="sub">Snarveier til alle kapitler, kart og spesialsteder. Valgene under legges til på alle lenkene.</p>
+
+<div class="opts">
+  <span>Ingjald:</span>
+  <label><input type="radio" name="char" value="gutten" checked> Gutten</label>
+  <label><input type="radio" name="char" value="syttitall"> Syttitallet</label>
+  <label><input type="radio" name="char" value="bestefar"> Ingjald i dag</label>
+  <span style="margin-left:12px">|</span>
+  <label><input type="checkbox" id="touch"> Berøringskontroller (<code>touch</code>)</label>
+  <label><input type="checkbox" id="nocrawl"> Gamle tekstkort (<code>nocrawl</code>)</label>
+</div>
+
+<table>
+  <thead><tr><th></th><th>Kapittel</th><th>Lenker</th><th>Spesialsteder</th></tr></thead>
+  <tbody id="chapters"></tbody>
+</table>
+
+<h2>Annet</h2>
+<ul id="other"></ul>
+
+<script src="../levels.js"></script>
+<script>
+  // Places worth jumping straight to while testing (query params understood by main.js and the chapter files).
+  const EXTRA = {
+    reisa: [['Inne i bakeriet', 'play&area=bakeri'], ['Ved bakeridøra', 'play&x=20'], ['Tunnsjøen (samisk flagg)', 'play&x=79'], ['Mortens gård', 'play&x=133']],
+    namsvatnet: [['Holmen', 'play&frogrow=19'], ['Myra', 'play&frogrow=13'], ['Naustet', 'play&frogrow=7']],
+    godfisktjonna: [],
+    donkraften: [['Lite krefter', 'play&stamina=0.2'], ['Ved hytta', 'play&x=92']],
+    otervind: [['På sjøen', 'play&x=12'], ['4 fisk i baljen', 'play&fisk=4'], ['Ved Sundtjønna', 'play&x=110&fisk=5']],
+    gammekveld: [['Storlommen', 'play&x=78'], ['Ved gamma (7 ris)', 'play&x=101&give=ris:7']],
+    rokjikjin: [['Steinura', 'play&x=42'], ['Fjellvåken', 'play&x=44'], ['Toppen og steinen', 'play&x=52'], ['Skyv steinen utfor', 'play&x=55&hold=right']],
+    renselskaret: [['Det mørkner (60 %)', 'play&dusk=0.6'], ['Nesten mørkt', 'play&dusk=0.12']],
+    vinter: [['Isen', 'play&x=14'], ['Snarene og reven', 'play&x=47'], ['Far på ski', 'play&x=130']],
+  };
+  const opts = () => {
+    const q = [];
+    const c = document.querySelector('input[name=char]:checked').value;
+    if (c !== 'gutten') q.push('char=' + c);
+    if (document.getElementById('touch').checked) q.push('touch');
+    if (document.getElementById('nocrawl').checked) q.push('nocrawl');
+    return q.length ? '&' + q.join('&') : '';
+  };
+  const link = (label, query) => `<a href="../index.html?${query}" data-q="${query}">${label}</a>`;
+  function render() {
+    document.getElementById('chapters').innerHTML = LEVELS.map((l, i) => {
+      const n = i + 1;
+      const main = [link('Spill', `level=${n}&play`), link('Åpningstekst', `level=${n}`), l.map ? link('Kart', `map=${n}&ff=400`) : '', link('Slutt-tekst', `level=${n}&state=outro`)].join('');
+      const extra = (EXTRA[l.id] || []).map(([t, q]) => link(t, `level=${n}&${q}`)).join('');
+      return `<tr><td class="ch">${n}</td><td>${l.title}</td><td>${main}</td><td class="extra">${extra}</td></tr>`;
+    }).join('');
+    document.getElementById('other').innerHTML = [
+      link('Tittelskjerm (vanlig start)', ''),
+      link('Velg Ingjald', 'state=select'),
+      link('Etterord', `level=${LEVELS.length}&state=end`),
+      link('Snakkebobler oppå hverandre', 'level=1&play&x=6&bubbletest'),
+      '<a href="../sound-test.html">Lydtest</a>',
+      '<a href="../sprite-lab.html">Sprite-lab</a>',
+    ].map(a => `<li>${a}</li>`).join('');
+    // Add the chosen options to every game link.
+    for (const a of document.querySelectorAll('a[data-q]')) {
+      const q = a.dataset.q + opts();
+      a.href = '../index.html' + (q ? '?' + q.replace(/^&/, '') : '');
+    }
+  }
+  document.querySelectorAll('input').forEach(i => i.addEventListener('change', render));
+  render();
+</script>
+</body>
+</html>
