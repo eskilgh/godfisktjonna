@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<title>Lydtest · Godfisktjønna</title>
+<style>
+  body { background: #1e2430; color: #e8e4d8; font-family: Georgia, serif; padding: 24px; }
+  h1 { font-weight: normal; margin: 0 0 4px; }
+  p { color: #a9b0bd; margin: 0 0 18px; }
+  section { margin-bottom: 20px; }
+  h2 { font-size: 16px; font-weight: normal; color: #c8bfa6; margin: 0 0 8px; }
+  button { font: 15px Georgia, serif; padding: 10px 16px; margin: 0 8px 8px 0; border-radius: 6px; border: 1px solid #7a5a3a; background: #f3ead2; color: #3a2a1a; cursor: pointer; }
+  button:hover { background: #ffe9a0; }
+  #screen { display: none; }
+  #status { font-size: 13px; color: #8d95a3; }
+</style>
+</head>
+<body>
+<h1>Lydtest</h1>
+<p>Click a button to hear the sound. If <code>music/storlom.mp3</code> or <code>music/fjellvak.mp3</code> exist they are used; otherwise you hear the built-in synthesized call.</p>
+
+<section>
+  <h2>Fugler</h2>
+  <button data-sfx="lom">Storlom</button>
+  <button data-sfx="vaak">Fjellvåk</button>
+  <button data-sfx="rype">Rype</button>
+</section>
+<section>
+  <h2>Storlom over musikken (slik det høres i spillet)</h2>
+  <button id="duckdemo">Start musikk → storlom etter 3 s</button>
+  <button id="duckdemo2">Start musikk → fjellvåk etter 3 s</button>
+  <button id="stop">Stopp musikk</button>
+</section>
+<section>
+  <h2>Steinen på Rokjikjin</h2>
+  <button id="rockseq">Hele fallet</button>
+  <button data-rock="grind">Skyve</button>
+  <button data-rock="tip">Vippe utfor</button>
+  <button data-rock="impact">Treffer hylle</button>
+  <button data-rock="land">Lander</button>
+  <button data-rock="crack">Treffer bjørka</button>
+</section>
+<section>
+  <h2>Andre lyder</h2>
+  <button data-sfx="jump">Hopp</button>
+  <button data-sfx="pick">Plukk</button>
+  <button data-sfx="stomp">Tramp</button>
+  <button data-sfx="hurt">Au</button>
+  <button data-sfx="splash">Plask</button>
+  <button data-sfx="flag">Vimpel</button>
+</section>
+<section>
+  <h2>Musikk</h2>
+  <button data-music="main">Godfisktjønna</button>
+  <button data-music="vinter">Vinter</button>
+  <button data-music="complete">Level complete</button>
+  <button id="fast">Godfisktjønna i «mørkt»-tempo (1.4×)</button>
+</section>
+<div id="status"></div>
+
+<canvas id="screen"></canvas>
+<script src="sprites.js"></script>
+<script src="levels.js"></script>
+<script src="mapdata.js"></script>
+<script src="game.js"></script>
+<script>
+  // Keep the game itself idle on this page; we only borrow its sounds.
+  const status = document.getElementById('status');
+  const show = t => { status.textContent = t; };
+  const stopAll = () => { for (const a of Object.values(music.tracks)) { a.pause(); a.playbackRate = 1; } music.current = null; };
+  const playTrack = (name, rate = 1) => {
+    audioInit();
+    stopAll();
+    const a = music.get(name);
+    a.currentTime = 0;
+    a.volume = music.volume;
+    a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = false;
+    a.playbackRate = rate;
+    music.current = name;
+    a.play();
+  };
+  for (const b of document.querySelectorAll('[data-sfx]')) {
+    b.onclick = () => { audioInit(); muted = false; SFX[b.dataset.sfx](); show('Spiller: ' + b.textContent); };
+  }
+  for (const b of document.querySelectorAll('[data-music]')) b.onclick = () => { playTrack(b.dataset.music); show('Musikk: ' + b.textContent); };
+  document.getElementById('fast').onclick = () => { playTrack('main', 1.4); show('Musikk i 1.4× tempo'); };
+  document.getElementById('stop').onclick = () => { stopAll(); show('Stoppet'); };
+  document.getElementById('duckdemo').onclick = () => {
+    playTrack('main');
+    show('Musikk … storlom om 3 sekunder');
+    setTimeout(() => { SFX.lom(); show('Storlom! (musikken dempes mens den roper)'); }, 3000);
+  };
+  document.getElementById('duckdemo2').onclick = () => {
+    playTrack('main');
+    show('Musikk … fjellvåk om 3 sekunder');
+    setTimeout(() => { SFX.vaak(); show('Fjellvåk!'); }, 3000);
+  };
+  for (const b of document.querySelectorAll('[data-rock]')) {
+    b.onclick = () => { audioInit(); muted = false; ROCK_SFX[b.dataset.rock](0.9); show('Stein: ' + b.textContent); };
+  }
+  document.getElementById('rockseq').onclick = () => {
+    audioInit(); muted = false; show('Steinen faller …');
+    const at = (ms, f) => setTimeout(f, ms);
+    for (let i = 0; i < 8; i++) at(i * 200, () => ROCK_SFX.grind());
+    at(1700, () => ROCK_SFX.tip());
+    [[2600, 0.9], [3400, 1.1], [4100, 1.2], [4800, 1.3]].forEach(([ms, pw]) => at(ms, () => ROCK_SFX.impact(pw)));
+    at(5500, () => ROCK_SFX.land());
+    for (let i = 0; i < 6; i++) at(5700 + i * 130, () => ROCK_SFX.plough());
+    at(6500, () => ROCK_SFX.crack());
+  };
+  // Run the duck countdown without the game loop.
+  setInterval(() => { if (music.ducked > 0 && --music.ducked === 0) music.apply(); const a = music.current && music.get(music.current); if (a) a.volume = music.volume * (music.ducked > 0 ? 0.07 : 1); }, 1000 / 60);
+</script>
+</body>
+</html>

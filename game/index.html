@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Godfisktjønna</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0e111a; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; }
+  canvas { image-rendering: pixelated; display: block; }
+  #touch { display: none; position: fixed; inset: auto 0 0 0; padding: 16px; justify-content: space-between; pointer-events: none; }
+  #touch div { display: flex; gap: 14px; }
+  #touch button {
+    pointer-events: auto; width: 72px; height: 72px; border-radius: 50%; border: 2px solid rgba(255,255,255,.5);
+    background: rgba(255,255,255,.15); color: #fff; font: bold 28px sans-serif;
+  }
+  @media (pointer: coarse) { #touch { display: flex; } }
+</style>
+</head>
+<body>
+<canvas id="screen"></canvas>
+<div id="touch">
+  <div><button data-k="left">◀</button><button data-k="right">▶</button></div>
+  <div><button data-k="esc">II</button><button data-k="down">▼</button><button data-k="jump">▲</button></div>
+</div>
+<script src="sprites.js"></script>
+<script src="levels.js"></script>
+<script src="mapdata.js"></script>
+<script src="game.js"></script>
+<script src="hoppere.js"></script>
+<script src="donkraft.js"></script>
+<script src="topdown.js"></script>
+<script src="fishing.js"></script>
+<script src="maze.js"></script>
+<script src="rokjikjin.js"></script>
+<script src="vinter.js"></script>
+<script src="map.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

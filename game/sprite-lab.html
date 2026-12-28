@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<title>Sprite-lab · Godfisktjønna</title>
+<style>
+  body { margin: 0; background: #1e2430; color: #e8e4d8; font-family: Georgia, serif; }
+  h1 { text-align: center; font-weight: normal; margin: 24px 0 4px; }
+  p.sub { text-align: center; color: #a9b0bd; margin: 0 0 24px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; padding: 0 24px 40px; }
+  .card { background: #2a3140; border-radius: 10px; padding: 16px; width: 400px; }
+  .card h2 { margin: 0 0 6px; font-size: 20px; font-weight: normal; }
+  .card .blurb { color: #b8bfcc; font-size: 14px; min-height: 40px; margin: 0 0 12px; }
+  .row { display: flex; gap: 12px; align-items: flex-end; margin-bottom: 12px; }
+  .row img { width: 120px; height: 120px; object-fit: cover; border-radius: 6px; filter: saturate(.9); }
+  canvas { image-rendering: pixelated; display: block; }
+  .portrait { background: #3a4356; border-radius: 6px; }
+  .scene { border-radius: 6px; width: 384px; height: 216px; }
+  .native { background: #3a4356; padding: 4px; border-radius: 4px; }
+  .label { font-size: 12px; color: #8d95a3; }
+</style>
+</head>
+<body>
+<h1>Sprite-lab</h1>
+<p class="sub">Three candidate looks for Ingjald. Each one walks and talks in a mock scene by Godfisktjønna.</p>
+<div class="grid" id="grid"></div>
+
+<script src="sprites.js"></script>
+<script>
+// Reference photos are private (originals/, not published); hidden if missing.
+const PHOTOS = { gutten: '../originals/ingjald.jpg', syttitall: '../originals/ingjald2.jpg', bestefar: '../originals/ingjald3.jpg' };
+const W = 96, H = 54, SCALE = 4;
+
+// Logical-resolution backdrop: sky, Rokjikjin "troll head", lake, heather bank.
+function makeBackdrop() {
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const sky = g.createLinearGradient(0, 0, 0, 34);
+  sky.addColorStop(0, '#7fb2e0'); sky.addColorStop(1, '#d6e8f2');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#7d8ea3';
+  for (let x = 0; x < W; x++) {
+    const ridge = 28 - Math.round(4 * Math.sin(x / 9) + 2 * Math.sin(x / 3.7));
+    const troll = x > 56 && x < 76 ? Math.round(10 * Math.sin((x - 56) / 20 * Math.PI)) : 0;
+    g.fillRect(x, ridge - troll, 1, 40);
+  }
+  g.fillStyle = '#4f7a4a';
+  for (let x = 0; x < W; x++) g.fillRect(x, 30 + Math.round(Math.sin(x / 5)), 1, 10);
+  g.fillStyle = '#4a7fa8'; g.fillRect(0, 33, W, 8);
+  g.fillStyle = '#9cc4de';
+  for (let x = 3; x < W; x += 11) g.fillRect(x, 35 + (x % 3), 4, 1);
+  g.fillStyle = '#6b8f3e'; g.fillRect(0, 41, W, 13);
+  g.fillStyle = '#7e4f6b';
+  for (let x = 1; x < W; x += 5) g.fillRect(x, 42 + (x % 4), 2, 1);
+  g.fillStyle = '#55722f'; g.fillRect(0, 50, W, 4);
+  return c;
+}
+
+function drawBubble(ctx, text, cx, top) {
+  ctx.font = 'bold 14px Georgia, serif';
+  const tw = ctx.measureText(text).width;
+  const pad = 8, w = tw + pad * 2, h = 26;
+  let x = Math.max(4, Math.min(cx - w / 2, ctx.canvas.width - w - 4));
+  const y = top - h - 10;
+  ctx.fillStyle = '#fffdf5'; ctx.strokeStyle = '#1b1a22'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 8); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - 6, y + h - 1); ctx.lineTo(cx, y + h + 9); ctx.lineTo(cx + 6, y + h - 1);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fffdf5'; ctx.fillRect(cx - 5, y + h - 2, 10, 3);
+  ctx.fillStyle = '#1b1a22'; ctx.fillText(text, x + pad, y + 18);
+}
+
+const backdrop = makeBackdrop();
+const grid = document.getElementById('grid');
+
+for (const key of Object.keys(CHARACTERS)) {
+  const ch = buildCharacter(key);
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `<h2>${ch.def.title}</h2><p class="blurb">${ch.def.blurb}</p>
+    <div class="row"><img src="${PHOTOS[key]}" onerror="this.remove()"><canvas class="portrait" width="96" height="120"></canvas>
+    <div><canvas class="native" width="16" height="24"></canvas><div class="label">1x</div></div></div>
+    <canvas class="scene" width="${W * SCALE}" height="${H * SCALE}"></canvas>`;
+  grid.appendChild(card);
+
+  const portrait = card.querySelector('.portrait').getContext('2d');
+  portrait.imageSmoothingEnabled = false;
+  portrait.drawImage(ch.idle, 0, 0, 16, 24, 8, 0, 80, 120);
+  card.querySelector('.native').getContext('2d').drawImage(ch.idle, 0, 0);
+
+  const scene = card.querySelector('.scene').getContext('2d');
+  scene.imageSmoothingEnabled = false;
+  let x = 10 + Math.random() * 40, dir = 1, t = 0, talk = 0, pause = 0;
+
+  function tick() {
+    t++;
+    if (pause > 0) pause--;
+    else {
+      x += dir * 0.35;
+      if (x > W - 20 || x < 4) { dir *= -1; pause = 90; talk = 150; }
+    }
+    if (talk > 0) talk--;
+
+    scene.drawImage(backdrop, 0, 0, W, H, 0, 0, W * SCALE, H * SCALE);
+    const frame = pause > 0 ? ch.idle : ch.walk[Math.floor(t / 8) % 4];
+    const px = Math.round(x) * SCALE, py = 26 * SCALE;
+    scene.save();
+    if (dir < 0) { scene.translate(px + 16 * SCALE, py); scene.scale(-1, 1); }
+    else scene.translate(px, py);
+    scene.drawImage(frame, 0, 0, 16, 24, 0, 0, 16 * SCALE, 24 * SCALE);
+    scene.restore();
+    if (talk > 0) drawBubble(scene, ch.def.quote, px + 8 * SCALE, py);
+    requestAnimationFrame(tick);
+  }
+  tick();
+}
+</script>
+</body>
+</html>
