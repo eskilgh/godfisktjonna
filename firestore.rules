@@ -1,0 +1,25 @@
+rules_version = '2';
+// High score lists for Godfisktjønna (game/scores.js). Anyone may read the
+// lists and add a score; nobody may change or delete one from the game.
+// Remove unwanted entries in the Firebase console.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /boards/{board}/scores/{id} {
+      allow read: if board in ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8', 'k9', 'total'];
+      allow create: if board in ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8', 'k9', 'total']
+        && request.resource.data.keys().hasOnly(['name', 'points', 'secs', 'hits', 'extra', 'char', 'createdAt'])
+        && request.resource.data.keys().hasAll(['name', 'points', 'secs', 'hits', 'extra', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 16
+        && request.resource.data.points is int && request.resource.data.points >= 0
+        && ((board == 'total' && request.resource.data.points <= 50000)
+            || (board != 'total' && request.resource.data.points <= 5000))
+        && request.resource.data.secs is number && request.resource.data.secs > 0
+        && request.resource.data.hits is int && request.resource.data.hits >= 0
+        && request.resource.data.extra is int && request.resource.data.extra >= 0
+        && (!('char' in request.resource.data) || (request.resource.data.char is string && request.resource.data.char.size() <= 20))
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

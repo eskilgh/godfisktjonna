@@ -49,7 +49,7 @@ const pressed = new Set();
 const KEYMAP = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'down', KeyS: 'down',
-  Enter: 'ok', Escape: 'esc', KeyM: 'mute',
+  Enter: 'ok', Escape: 'esc', KeyM: 'mute', KeyT: 'board',
 };
 // Every input source (keyboard, touch D-pad, touch A) holds its own keys and
 // `keys` is their union, so one source letting go never cancels a key another
@@ -75,7 +75,7 @@ function kbSync() {
 }
 addEventListener('keydown', e => {
   const k = KEYMAP[e.code];
-  if (!k) return;
+  if (!k || (e.target && e.target.tagName === 'INPUT')) return;  // typing a name
   e.preventDefault();
   if (!e.repeat) pressed.add(k);
   kbDown.add(e.code);
@@ -680,9 +680,15 @@ function updatePlayer(p) {
   }
 }
 
+// Every lost heart goes through here, so the score can count hits.
+function loseHeart(p) {
+  p.hearts--;
+  if (L) L.hits = (L.hits || 0) + 1;
+}
+
 function respawn(text) {
   const p = L.player;
-  p.hearts--;
+  loseHeart(p);
   if (p.hearts <= 0) { p.hearts = 3; caption('Prøv igjen fra siste flagg!', 150); }
   if (L.checkpoint.area !== L.area) useArea(L.checkpoint.area);
   Object.assign(p, { x: L.checkpoint.x, y: L.checkpoint.y, vx: 0, vy: 0, inv: 60, ride: null });
@@ -692,7 +698,7 @@ function respawn(text) {
 
 function hurt(p, fromX) {
   if (p.inv > 0 || L.done) return;
-  p.hearts--;
+  loseHeart(p);
   SFX.hurt();
   if (p.hearts <= 0) { respawn(null); say(p, '«Uff…»', 80); return; }
   p.inv = 90;
@@ -1151,7 +1157,14 @@ function step() {
   if (pressed.has('mute')) { muted = !muted; music.apply(); }
   switch (game.state) {
     case 'title':
-      if (okPressed()) setState('select');
+      if (pressed.has('board')) openBoards();
+      else if (okPressed()) setState('select');
+      break;
+    case 'boards':
+      boardsStep();
+      break;
+    case 'score':
+      scoreStep();
       break;
     case 'select': {
       if (pressed.has('left')) game.sel = (game.sel + CHAR_KEYS.length - 1) % CHAR_KEYS.length;
@@ -1162,6 +1175,7 @@ function step() {
       }
       if (game.stateT > 10 && (pressed.has('ok') || pressed.has('jump'))) {
         game.charKey = CHAR_KEYS[game.sel];
+        game.run = { next: 0, chapters: [] };  // a full run adds up to the whole-game list
         startMap(0);
       }
       if (pressed.has('esc')) setState('title');
@@ -1176,6 +1190,7 @@ function step() {
       break;
     case 'play':
       if (pressed.has('esc')) { setState('pause'); break; }
+      if (!L.done) L.clock = (L.clock || 0) + 1;  // chapter time for the score
       if (L.mode) MODES[L.mode].update();
       else if (L.fade) updateFade();
       else updateLevel();
@@ -1187,7 +1202,7 @@ function step() {
       break;
     case 'outro':
       crawlStep();
-      if (crawlContinue(30)) afterOutro();
+      if (crawlContinue(30)) showScore();
       break;
     case 'end':
       crawlStep();
@@ -2101,7 +2116,7 @@ function drawTitle() {
   sx.fillText(byInput('Trykk Enter for å starte', 'Trykk på skjermen for å starte'), screen.width / 2, 130 * S);
   font(4.4 * S, '');
   sx.fillStyle = '#e8e4d8';
-  sx.fillText(byInput('← →  gå   ·   mellomrom / ↑  hopp   ·   Esc  pause   ·   M  lyd av/på', 'Venstre tommel styrer  ·  høyre tommel hopper (A)  ·  ❚❚ pause'), screen.width / 2, 170 * S);
+  sx.fillText(byInput('← →  gå   ·   mellomrom / ↑  hopp   ·   Esc  pause   ·   M  lyd av/på   ·   T  toppliste', 'Venstre tommel styrer  ·  høyre tommel hopper (A)  ·  🏆 toppliste'), screen.width / 2, 170 * S);
   if (isTouch() && iosBrowser()) {
     font(4.4 * S, 'italic', 'Georgia, serif');
     sx.fillStyle = '#ffe9a0';
@@ -2150,6 +2165,7 @@ function render() {
   sx.imageSmoothingEnabled = false;
   if (game.state === 'title') return drawTitle();
   if (game.state === 'select') return drawSelect();
+  if (game.state === 'boards') return drawBoards();
   if (game.state === 'map') {
     drawMapScreen();
     sx.drawImage(view, 0, 0, screen.width, screen.height);
@@ -2179,6 +2195,7 @@ function render() {
   }
   if (game.state === 'intro') drawCard(game.card, byInput('Trykk Enter / mellomrom for å spille', 'Trykk A for å spille'));
   if (game.state === 'outro') drawCard(game.card);
+  if (game.state === 'score') drawScore();
   if (game.state === 'pause') {
     if (isTouch()) drawPauseMenu();
     else drawCard({ title: 'Pause', paras: ['Enter: fortsett   ·   Esc: tilbake til tittelskjermen'] }, ' ', true);

@@ -93,6 +93,20 @@
   #sys button.show { display: flex; }
   #sys button.down { background: rgba(255,255,255,.3); }
 
+  body.typing #touch { display: none; }
+
+  /* Name for the high score list, over the score screen. Big text: iOS zooms
+     into inputs under 16px. */
+  #namebox {
+    position: fixed; z-index: 4; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px); transform: translateX(-50%);
+    display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px;
+    background: #f3ead2; border: 2px solid #7a5a3a; box-shadow: 0 6px 24px rgba(0,0,0,.5); font: 16px Georgia, serif; color: #3a2a1a;
+  }
+  #namebox[hidden] { display: none; }
+  #namebox input { font: bold 17px 'Trebuchet MS', sans-serif; width: 9em; padding: 6px 8px; border: 1.5px solid #a88a64; border-radius: 6px; background: #fffaf0; color: #3a2a1a; }
+  #namebox button { white-space: nowrap; font: bold 16px 'Trebuchet MS', sans-serif; padding: 7px 14px; border-radius: 6px; border: 1.5px solid #7a1a20; background: #c8323c; color: #fff6dc; }
+  #namebox button.skip { background: #e2d6b8; color: #3a2a1a; border-color: #a88a64; }
+
   #rotate {
     display: none; position: fixed; inset: 0; z-index: 3; background: #0e111a; color: #f3ead2;
     font: 22px Georgia, serif; text-align: center; align-items: center; justify-content: center; flex-direction: column; gap: 16px;
@@ -113,10 +127,17 @@
   </div>
   <div id="sys">
     <button id="btnPause" aria-label="Pause">❚❚</button>
+    <button id="btnBoard" aria-label="Toppliste">🏆</button>
     <button id="btnMute" aria-label="Lyd av/på">♪</button>
     <button id="btnFull" aria-label="Fullskjerm">⛶</button>
   </div>
 </div>
+<form id="namebox" hidden autocomplete="off">
+  <label for="nameInput">Navn:</label>
+  <input id="nameInput" maxlength="16" enterkeyhint="done" autocapitalize="words" spellcheck="false">
+  <button type="submit">Lagre</button>
+  <button type="button" class="skip">Hopp over</button>
+</form>
 <div id="rotate"><div class="icon">📱</div><div>Snu telefonen</div><div style="font-size:15px;color:#a9b0bd">Spillet er laget for liggende skjerm</div></div>
 <script>
   // Decide on touch controls before the game sizes its canvas.
@@ -135,6 +156,8 @@
 <script src="rokjikjin.js"></script>
 <script src="vinter.js"></script>
 <script src="map.js"></script>
+<script src="scores-config.js"></script>
+<script src="scores.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

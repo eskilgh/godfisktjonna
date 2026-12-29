@@ -269,7 +269,7 @@ function mazeProgress(p, fr) {
     if (L.timer === 15 * 60) say(fr, '«Hvor er båten?»', 120);
     if (L.timer <= 0) {
       // Too dark: try again from Renselskaret.
-      p.hearts--;
+      loseHeart(p);
       if (p.hearts <= 0) p.hearts = 3;
       SFX.hurt();
       Object.assign(p, { x: (L.endCell.cx * 3 + 1) * T + 2, y: (L.endCell.cy * 3 + 1) * T + 2 });

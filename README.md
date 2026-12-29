@@ -33,6 +33,20 @@ All chapters, maps and special spots are linked from `game/debug/`. Handy URLs w
 `&char=syttitall|bestefar` (pick Ingjald), `&crawl` (scrolling-text interludes, draft),
 `game/sound-test.html` (all sounds), `game/sprite-lab.html` (sprites).
 
+## High scores
+
+Each chapter ends with a score screen and a top list; a full run from the title screen also
+lands on a whole-game list. 🏆 on the title screen (T on a keyboard) shows all lists. Points:
+1000 for finishing, up to 1000 for speed against the chapter's par time (`PAR` in
+`game/scores.js`), 500 minus 100 per lost heart, and extras beyond what the chapter requires.
+
+Scores are shared through Firestore in the Firebase project `godfisktjonna`
+(`game/scores-config.js`). `firestore.rules` lets anyone read the lists and add a valid score,
+but not change or delete one. Remove unwanted entries in the
+[Firebase console](https://console.firebase.google.com/project/godfisktjonna/firestore/databases/-default-/data).
+Deploy rule changes with `npx firebase-tools deploy --only firestore:rules`. URLs with debug
+parameters (`?level=` etc.) never save; without a config, lists stay on the device.
+
 ## Layout
 
 - `game/` – the game. `index.html` lists the scripts in load order; `game.js` is the engine,

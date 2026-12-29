@@ -289,7 +289,7 @@ function fishFight(F) {
     fishEndCast(F, false);
     fishSetState(F, 'lost');
     const p = L.player;
-    p.hearts--;
+    loseHeart(p);
     say(p, '«Snøret røk!»', 100);
     if (p.hearts <= 0) {
       p.hearts = 3;

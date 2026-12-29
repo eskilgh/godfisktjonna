@@ -220,7 +220,7 @@ function frogHazards(p) {
   for (const it of lane.items) {
     const w = lane.kind === 'swarm' ? 14 : 10;
     if (p.x + 12 > it.x + 1 && p.x + 4 < it.x + w - 1) {
-      p.hearts--;
+      loseHeart(p);
       SFX.hurt();
       if (p.hearts <= 0) { frogRespawn(p, '«Uff…»'); return; }
       p.inv = 90;
@@ -235,7 +235,7 @@ function frogDrown(p) {
   for (let i = 0; i < 12; i++) {
     L.particles.push({ x: p.x + 8, y: p.y + 8, vx: (Math.random() - 0.5) * 3, vy: (Math.random() - 0.5) * 3, life: 25, c: '#cfe6f6', s: 2 });
   }
-  p.hearts--;
+  loseHeart(p);
   frogRespawn(p, '«Plask!»');
 }
 

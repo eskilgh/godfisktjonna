@@ -29,7 +29,7 @@
   // corner and two thumbs at once read as a pinch. Cancelling the touch events
   // stops that; the pointer events the controls use still arrive. A finger
   // lifting is also what iOS accepts as permission to start sound.
-  const noZoom = e => { if (e.cancelable) e.preventDefault(); };
+  const noZoom = e => { if (e.cancelable && !(e.target.closest && e.target.closest('#namebox'))) e.preventDefault(); };
   for (const ev of ['touchstart', 'touchmove', 'gesturestart', 'gesturechange', 'gestureend', 'dblclick']) {
     document.addEventListener(ev, noZoom, { passive: false });
   }
@@ -50,7 +50,8 @@
   function context() {
     const c = { wide: false, move: 'four', live: [], hint: null, padText: '', a: 'OK', aIdle: false, alert: false, sys: [], muted };
     switch (game.state) {
-      case 'title': c.a = 'START'; c.sys = ['btnMute', 'btnFull']; break;
+      case 'title': c.a = 'START'; c.sys = ['btnBoard', 'btnMute', 'btnFull']; break;
+      case 'boards': c.a = 'TILBAKE'; c.live = ['left', 'right']; break;
       case 'select': c.a = 'START'; c.live = ['left', 'right']; break;
       case 'intro': case 'outro': case 'end':
         if (game.crawl && game.crawlScroll < game.crawlMax) c.a = 'SPOL';
@@ -156,7 +157,7 @@
     if (autoFull && !own && canFullscreen() && !isFullscreen() && !standalone()) toggleFullscreen();
     autoFull = false;
   }, true);
-  addEventListener('keydown', e => { if (!forced && KEYMAP[e.code]) setTouch(false); }, true);
+  addEventListener('keydown', e => { if (!forced && KEYMAP[e.code] && e.target.tagName !== 'INPUT') setTouch(false); }, true);
 
   // ---------- D-pad ----------
   // Directions are read from the thumb's position relative to the drawn pad,
@@ -259,6 +260,7 @@
     return b;
   }
   sysButton('btnPause', () => pressed.add('esc'));
+  sysButton('btnBoard', () => pressed.add('board'));
   const mute = sysButton('btnMute', () => pressed.add('mute'));
   sysButton('btnFull', toggleFullscreen, true);
   if (!canFullscreen()) document.getElementById('btnFull').remove();
