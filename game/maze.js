@@ -303,7 +303,10 @@ function mazeProgress(p, fr) {
 function mazeDarkness() {
   if (L.phase !== 'return' && !L.done) return { alpha: 0.18, radius: 90 };
   const left = L.done ? Math.max(0.2, L.timer / L.timerMax) : clamp(L.timer / L.timerMax, 0, 1);
-  return { alpha: 0.35 + (1 - left) * 0.6, radius: 26 + left * 60 };
+  // Night falls fast at first, and by the end it is close to pitch black with
+  // only a small circle of light around us.
+  const dark = 1 - left * left;
+  return { alpha: 0.55 + dark * 0.43, radius: 16 + (1 - dark) * 54 };
 }
 
 function mazeDraw() {
