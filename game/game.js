@@ -123,8 +123,11 @@ const MUSIC_FILES = {
   credits: 'music/Gofesktjonna-Med-Orkester.mp3',
 };
 const MUSIC_ONCE = new Set(['complete', 'credits']);   // played through once, not looped
+// The music sits a little under the sound effects; the level-complete jingle,
+// with nothing else going on, keeps its full volume.
+const MUSIC_VOLUME = { complete: 0.55 };
 const music = {
-  tracks: {}, current: null, unlocked: false, volume: 0.55, ducked: 0,
+  tracks: {}, current: null, unlocked: false, volume: 0.25, ducked: 0,
   duck(frames) { this.ducked = Math.max(this.ducked, frames); this.apply(); },
   // Playback speed (pitch follows, for a more urgent feel).
   rate(r) {
@@ -156,7 +159,7 @@ const music = {
   apply() {
     const a = this.current && this.get(this.current);
     if (!a) return;
-    a.volume = this.volume * (game.state === 'pause' ? 0.4 : 1) * (this.ducked > 0 ? 0.07 : 1);
+    a.volume = (MUSIC_VOLUME[this.current] ?? this.volume) * (game.state === 'pause' ? 0.4 : 1) * (this.ducked > 0 ? 0.07 : 1);
     if (muted || !this.unlocked) { a.pause(); return; }
     if (a.paused && !(MUSIC_ONCE.has(this.current) && a.ended)) a.play().catch(() => {});
   },
@@ -174,6 +177,25 @@ function wantedTrack() {
   if (['intro', 'play', 'pause'].includes(game.state) && L && L.def.music) return L.def.music;
   return 'main';
 }
+// All synthesized sound effects go through one bus: 4x louder than their
+// written volumes, so they sit a bit above the music. A soft clipper (tanh)
+// leaves ordinary sounds alone and rounds off the big boulder crashes.
+const SFX_GAIN = 4;
+let sfxBus = null;
+function sfxOut() {
+  if (!sfxBus) {
+    const soft = actx.createWaveShaper(), n = 1024, curve = new Float32Array(n);
+    // The shaper reads input in -1..1: halve it on the way in and use tanh(2x),
+    // so quiet sounds get the full SFX_GAIN and only loud ones are squashed.
+    for (let i = 0; i < n; i++) curve[i] = Math.tanh((i / (n - 1)) * 4 - 2);
+    soft.curve = curve;
+    soft.oversample = '2x';
+    sfxBus = actx.createGain();
+    sfxBus.gain.value = SFX_GAIN / 2;
+    sfxBus.connect(soft).connect(actx.destination);
+  }
+  return sfxBus;
+}
 function tone(freq, dur, type = 'square', vol = 0.05, slide = 0, delay = 0) {
   if (!actx || muted) return;
   const t0 = actx.currentTime + delay;
@@ -183,7 +205,7 @@ function tone(freq, dur, type = 'square', vol = 0.05, slide = 0, delay = 0) {
   if (slide) o.frequency.linearRampToValueAtTime(Math.max(40, freq + slide), t0 + dur);
   v.gain.setValueAtTime(vol, t0);
   v.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(v).connect(actx.destination);
+  o.connect(v).connect(sfxOut());
   o.start(t0);
   o.stop(t0 + dur + 0.02);
 }
@@ -199,7 +221,7 @@ function audioBus() {
     const delay = actx.createDelay(1), fb = actx.createGain(), wet = actx.createGain();
     delay.delayTime.value = 0.32; fb.gain.value = 0.38; wet.gain.value = 0.55;
     echoIn = actx.createGain();
-    echoIn.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(actx.destination);
+    echoIn.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(sfxOut());
   }
   return actx;
 }
@@ -214,7 +236,7 @@ function noise({ dur = 0.5, vol = 0.2, type = 'lowpass', freq = 800, freqEnd = n
   v.gain.setValueAtTime(0.0001, t0);
   v.gain.exponentialRampToValueAtTime(vol, t0 + attack);
   v.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  src.connect(f).connect(v).connect(actx.destination);
+  src.connect(f).connect(v).connect(sfxOut());
   if (echo) v.connect(echoIn);
   src.start(t0, Math.random());
   src.stop(t0 + dur + 0.05);
@@ -228,7 +250,7 @@ function boomTone(freq, freqEnd, dur, vol, delay = 0, echo = false) {
   o.frequency.exponentialRampToValueAtTime(freqEnd, t0 + dur);
   v.gain.setValueAtTime(vol, t0);
   v.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(v).connect(actx.destination);
+  o.connect(v).connect(sfxOut());
   if (echo) v.connect(echoIn);
   o.start(t0);
   o.stop(t0 + dur + 0.05);
