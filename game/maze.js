@@ -135,7 +135,7 @@ MODES.maze = {
     if (L.later && --L.later.t <= 0) { say(L.later.who, L.later.text, L.later.frames); L.later = null; }
     mazeProgress(p, fr);
     for (const e of [p, fr]) if (e.bubble && --e.bubble.t <= 0) e.bubble = null;
-    if (L.caption && --L.caption.t <= 0) L.caption = null;
+    tickCaption();
     updateParticles();
     // The boat (start and finish) is in the bottom-left corner: where the D-pad
     // overlaps the picture, the view may go past the edge, out over the lake.
@@ -280,7 +280,7 @@ function mazeProgress(p, fr) {
       Object.assign(fr, { x: p.x - 8, y: p.y + 6 });
       L.trail = [];
       L.timer = L.timerMax;
-      caption('Det ble for mørkt å finne veien. Vi prøver igjen fra Renselskaret!', 220);
+      caption('Det ble for mørkt å finne veien. Vi prøver igjen fra Renselskaret!', 220, true);
       say(p, '«Uff, så mørkt…»', 100);
     }
   }

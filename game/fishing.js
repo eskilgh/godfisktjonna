@@ -96,7 +96,7 @@ MODES.fishing = {
     L.t++;
     const F = L.F, p = L.player;
     for (const e of [...L.ents, p]) if (e.bubble && --e.bubble.t <= 0) e.bubble = null;
-    if (L.caption && --L.caption.t <= 0) L.caption = null;
+    tickCaption();
     fishUpdateBoat(F);
     fishUpdateRod(F);
     fishUpdateFish(F);

@@ -73,7 +73,7 @@ MODES.frogger = {
     frogPlayer(p);
     frogNpcs(p);
     if (p.bubble && --p.bubble.t <= 0) p.bubble = null;
-    if (L.caption && --L.caption.t <= 0) L.caption = null;
+    tickCaption();
     updateParticles();
     const target = clamp(p.y - VH * 0.55, 0, L.h * T - VH);
     L.camY += (target - L.camY) * 0.12;
@@ -240,7 +240,7 @@ function frogDrown(p) {
 }
 
 function frogRespawn(p, text) {
-  if (p.hearts <= 0) { p.hearts = 3; caption('Prøv igjen fra siste flagg!', 150); }
+  if (p.hearts <= 0) { p.hearts = 3; caption('Prøv igjen fra siste flagg!', 150, true); }
   Object.assign(p, { x: L.checkpoint.x, y: L.checkpoint.y, hop: null, inv: 60 });
   if (text) say(p, text, 80);
 }

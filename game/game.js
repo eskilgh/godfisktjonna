@@ -628,7 +628,25 @@ function say(e, text, frames) {
   e.bubble = { text, t: frames || 100 + text.length * 3 };
   SFX.talk();
 }
-function caption(text, frames) { L.caption = { text, t: frames || 200 + text.length * 3, max: frames || 200 + text.length * 3 }; }
+// A caption that hasn't been up long enough to read makes the next one wait its
+// turn (two story triggers a few tiles apart); `now` replaces it at once.
+function caption(text, frames, now) {
+  const t = frames || 200 + text.length * 3, c = { text, t, max: t }, cur = L.caption;
+  if (cur && !now && cur.text !== text) {
+    const read = 90 + cur.text.length * 2, shown = cur.max - cur.t;
+    if (shown < read) {
+      L.captionQ = [...(L.captionQ || []), c];
+      cur.t = Math.min(cur.t, read - shown + 15);
+      return;
+    }
+  }
+  L.captionQ = [];
+  L.caption = c;
+}
+// Counts the caption down; every mode's update calls this.
+function tickCaption() {
+  if (L.caption && --L.caption.t <= 0) L.caption = (L.captionQ && L.captionQ.shift()) || null;
+}
 function floatText(x, y, text, color = '#fff') { L.floats.push({ x, y, text, color, t: 60 }); }
 function puff(x, y, color, n = 8, spread = 1.5) {
   for (let i = 0; i < n; i++) {
@@ -696,7 +714,7 @@ function loseHeart(p) {
 function respawn(text, hit = true) {
   const p = L.player;
   if (hit) loseHeart(p);
-  if (p.hearts <= 0) { p.hearts = 3; caption('Prøv igjen fra siste flagg!', 150); }
+  if (p.hearts <= 0) { p.hearts = 3; caption('Prøv igjen fra siste flagg!', 150, true); }
   if (L.checkpoint.area !== L.area) useArea(L.checkpoint.area);
   Object.assign(p, { x: L.checkpoint.x, y: L.checkpoint.y, vx: 0, vy: 0, inv: 60, ride: null });
   if (text) say(p, text, 80);
@@ -704,7 +722,7 @@ function respawn(text, hit = true) {
 }
 
 function hurt(p, fromX) {
-  if (p.inv > 0 || L.done) return;
+  if (p.inv > 0 || L.done || L.cutscene) return;
   loseHeart(p);
   SFX.hurt();
   if (p.hearts <= 0) { respawn(null, false); say(p, '«Uff…»', 80); return; }
@@ -891,7 +909,7 @@ function updateBoulder(e, p) {
       L.cutscene = false;
       L.done = 1;
       say(p, L.def.winSay || '«Fram!»', 200);
-      if (L.def.winCaption) caption(L.def.winCaption, 230);
+      if (L.def.winCaption) caption(L.def.winCaption, 230, true);
     }
   }
 }
@@ -1055,7 +1073,7 @@ function updateEnts(p) {
           } else {
             L.done = 1;
             say(p, L.def.winSay || '«Fram!»', 170);
-            if (L.def.winCaption) caption(L.def.winCaption, 230);
+            if (L.def.winCaption) caption(L.def.winCaption, 230, true);
           }
         }
         break;
@@ -1195,7 +1213,7 @@ function updateLevel() {
   updatePlayer(p);
   if (L.def.onUpdate) L.def.onUpdate(L);
   if (p.bubble && --p.bubble.t <= 0) p.bubble = null;
-  if (L.caption && --L.caption.t <= 0) L.caption = null;
+  tickCaption();
   updateParticles();
   updateWeather();
   updateCamera(false);
