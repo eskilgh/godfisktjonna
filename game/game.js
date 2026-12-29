@@ -111,7 +111,10 @@ const MUSIC_FILES = {
   main: 'music/Gofesktjonna-8bit.mp3',
   vinter: 'music/Gofesktjonna-Vinter.mp3',
   complete: 'music/Gofesktjonna-Level-Complete.mp3',
+  // The orchestral version for the end credits (~10 MB: fetched during the last chapter).
+  credits: 'music/Gofesktjonna-Med-Orkester.mp3',
 };
+const MUSIC_ONCE = new Set(['complete', 'credits']);   // played through once, not looped
 const music = {
   tracks: {}, current: null, unlocked: false, volume: 0.55, ducked: 0,
   duck(frames) { this.ducked = Math.max(this.ducked, frames); this.apply(); },
@@ -126,7 +129,7 @@ const music = {
     if (typeof Audio === 'undefined') return null;
     if (!this.tracks[name]) {
       const a = new Audio(MUSIC_FILES[name]);
-      a.loop = name !== 'complete';
+      a.loop = !MUSIC_ONCE.has(name);
       a.preload = 'auto';
       this.tracks[name] = a;
     }
@@ -147,7 +150,7 @@ const music = {
     if (!a) return;
     a.volume = this.volume * (game.state === 'pause' ? 0.4 : 1) * (this.ducked > 0 ? 0.07 : 1);
     if (muted || !this.unlocked) { a.pause(); return; }
-    if (a.paused && !(this.current === 'complete' && a.ended)) a.play().catch(() => {});
+    if (a.paused && !(MUSIC_ONCE.has(this.current) && a.ended)) a.play().catch(() => {});
   },
   unlock() {
     this.unlocked = true;
@@ -156,6 +159,9 @@ const music = {
 };
 
 function wantedTrack() {
+  if (game.state === 'end') return 'credits';
+  // Start loading the big credits track during the last chapter, so it's ready.
+  if (game.levelIndex === LEVELS.length - 1 && ['intro', 'play', 'outro', 'score'].includes(game.state)) music.get('credits');
   if (game.state === 'play' && L && L.done) return 'complete';
   if (['intro', 'play', 'pause'].includes(game.state) && L && L.def.music) return L.def.music;
   return 'main';
