@@ -192,7 +192,7 @@ const EPILOGUE = {
     'Seinere i livet har jeg besøkt dette fjellområdet noen få ganger, men aldri ved Godfisktjønna. Nå er Ranum og far døde for lenge siden, og også Eiliv. Ranumfamilien har solgt eiendommen og hytta, nye generasjoner ønsker andre opplevelser.',
     'Men naturen, og alle de spennende opplevelsene som betød så mye for oss som ferierte der i barndom og tidlig ungdom, lever fortsatt sterkt i minnet.',
   ],
-  verse: VERSE.slutt,
+  verse: VERSE.fjell,
   note: '(Sangen er skrevet av faren min, Hans Gaare.)',
 };
 
