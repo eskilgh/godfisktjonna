@@ -703,7 +703,7 @@ const LEVELS = [
       b.ground(88, 96, 8, 'I');
       b.decor('snare', 75, 8); b.item(76, 7, 'rype');
       b.decor('snare', 85, 8); b.item(86, 7, 'rype');
-      b.item(97, 6, 'rype');
+      b.decor('snare', 96, 8); b.item(97, 7, 'rype');
       b.enemy('rev', 78, 8);
       b.enemy('rev', 92, 8);
       b.decor('spruce', 98, 8);
@@ -711,7 +711,7 @@ const LEVELS = [
       b.npc(104, 9, 'far', ['«Jeg tar en omvei aleine, så jeg får meg en ordentlig skitur.»']);
       b.ground(110, 122, 9, 'I');
       b.water(115, 117, 9);
-      b.item(112, 7, 'rype');
+      b.decor('snare', 111, 9); b.item(112, 8, 'rype');
       b.enemy('rev', 120, 9);
       b.decor('spruce', 126, 9); b.decor('rock', 130, 9);
       // Back from his long ski trip round Sultenfiskdalen.

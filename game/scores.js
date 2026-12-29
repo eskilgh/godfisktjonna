@@ -400,7 +400,8 @@ function drawScore() {
   sx.textAlign = 'right';
   sx.fillText(String(r.points), lx + colW, ly);
 
-  // Status of saving.
+  // Status of saving, right under the sum: the panel's bottom corners are under
+  // the touch pads on 16:9 phones.
   font(4.6 * S, 'italic', 'Georgia, serif');
   sx.textAlign = 'left';
   sx.fillStyle = r.status === 'error' ? '#a0302a' : '#5a4a3a';
@@ -411,7 +412,7 @@ function drawScore() {
     skipped: 'Spiller uten navn – poengene lagres ikke.',
     test: 'Testmodus (debug-adresse): poengene lagres ikke.',
   }[r.status];
-  if (status) sx.fillText(status, lx, y + h - 6 * S);
+  if (status) sx.fillText(status, lx, Math.min(ly + 13 * S, y + h - 6 * S));
 
   drawTopList(r.board, rx, y + 13 * S, colW, r.id);
 

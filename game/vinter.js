@@ -87,8 +87,18 @@
         f.x += f.dir * 2.4;
         if (f.x < L.camX - 60 || f.x > L.camX + VW + 60) f.gone = true;
       }
+      // Follow the ground, leaping over ice holes and gaps instead of running on air.
       const gy = groundAt(f.x + 8);
-      if (gy != null) f.y += (gy - 10 - f.y) * 0.5;
+      if (gy == null && !f.leap) {
+        let x1 = f.x + 8;
+        while (groundAt(x1) == null && x1 > 0 && x1 < L.w * T) x1 += f.dir * 4;
+        f.leap = { a: f.x, b: x1 - 8 + f.dir * 6, y: f.y };
+      }
+      if (f.leap) {
+        const k = (f.x - f.leap.a) / (f.leap.b - f.leap.a);
+        f.y = f.leap.y - Math.sin(Math.PI * clamp(k, 0, 1)) * 12;
+        if (k < 0 || k >= 1) { f.y = f.leap.y; f.leap = null; }
+      } else if (gy != null) f.y += (gy - 10 - f.y) * 0.5;
       // Jump on the fox to chase it off; it drops what it carries.
       if (!f.gone && f.mode !== 'scared' && p.vy > 0.3 && p.prevBottom <= f.y + 6 && overlap(p, f)) {
         p.vy = -4.2;
