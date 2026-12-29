@@ -75,7 +75,8 @@
           if (st === 'water') { c.live = ['down']; c.hint = 'down'; c.padText = 'SENK'; }
         } else {
           c.move = 'side';
-          if (L.ents.some(e => e.type === 'door' && e.near)) { c.live.push('down'); c.hint = 'down'; c.padText = 'GÅ INN'; }
+          const door = L.ents.find(e => e.type === 'door' && e.near);
+          if (door) { c.live.push('down'); c.hint = 'down'; c.padText = door.to === 'main' ? 'GÅ UT' : 'GÅ INN'; }
         }
         break;
       }

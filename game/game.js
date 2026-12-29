@@ -9,7 +9,15 @@ const sx = screen.getContext('2d');
 const view = document.createElement('canvas');
 view.width = VW;
 view.height = VH;
-const g = view.getContext('2d');
+const viewCtx = view.getContext('2d');
+// Everything draws through `g`. Platform chapters draw in two layers (see
+// render()): the world behind, then the figures on `fore`, so the crisp sign
+// labels can go between them instead of across the face of whoever passes.
+let g = viewCtx;
+const fore = document.createElement('canvas');
+fore.width = VW;
+fore.height = VH;
+const foreCtx = fore.getContext('2d');
 let S = 3;
 
 // Touch screens (body.touch) get on-screen controls and touch wording in prompts.
@@ -1828,13 +1836,20 @@ function humanFrame(set, b) {
   return set.idle;
 }
 
-function drawLevel() {
+// Behind the labels: sky, decor (signs, buildings), tiles and water.
+function drawLevelBack() {
   drawBackground();
   const cx = Math.round(L.camX), cy = Math.round(L.camY);
   for (const e of L.ents) if (e.type === 'decor') drawDecor(e);
   for (const e of L.ents) if (e.type === 'goal') drawDecor(e);
   g.drawImage(L.tileCanvas, cx, cy, VW, VH, 0, 0, VW, VH);
   drawWater();
+}
+
+// In front of the labels: boats, flags, items, people and animals, particles,
+// weather and darkness.
+function drawLevelFront() {
+  const cx = Math.round(L.camX), cy = Math.round(L.camY);
   for (const e of L.ents) if (e.type === 'plat') drawBoat(e);
   for (const e of L.ents) if (e.type === 'flag') drawFlag(e);
   for (const e of L.ents) {
@@ -2041,12 +2056,13 @@ function drawEntityBubbles(ents, cx, cy) {
   })));
 }
 
-function drawLevelText() {
+// Labels on signs and buildings (positions set by the decor painters), drawn
+// between the world's back and front layers; shx/shy: screen shake.
+function drawLabels(shx, shy) {
   const cx = L.camX, cy = L.camY;
-  // Labels on signs and buildings (positions set by the decor painters).
   for (const e of L.ents) {
     if (!e.label || e.lx == null) continue;
-    const x = (e.lx - cx) * S, y = (e.ly - cy) * S;
+    const x = (e.lx - cx) * S + shx, y = (e.ly - cy) * S + shy;
     if (x < -200 || x > screen.width + 200) continue;
     font((e.lsize || 4.6) * S);
     sx.fillStyle = e.lcolor || '#fff6dc';
@@ -2054,6 +2070,12 @@ function drawLevelText() {
     sx.textBaseline = 'middle';
     sx.fillText(e.label, x, y);
   }
+  sx.textAlign = 'left';
+  sx.textBaseline = 'alphabetic';
+}
+
+function drawLevelText() {
+  const cx = L.camX, cy = L.camY;
   for (const e of L.ents) {
     if (e.type !== 'door' || !e.near || L.fade) continue;
     const text = e.to === 'main' ? '↓ Gå ut' : '↓ Gå inn';
@@ -2105,6 +2127,15 @@ function drawCaption() {
   sx.globalAlpha = 1;
 }
 
+// White HUD text needs a dark edge on light indoor walls (the bakery).
+function hudOutline(text, x, y) {
+  if (!L.theme || !L.theme.indoor) return;
+  sx.lineWidth = Math.max(2, S * 0.9);
+  sx.lineJoin = 'round';
+  sx.strokeStyle = 'rgba(20,22,30,0.6)';
+  sx.strokeText(text, x, y);
+}
+
 function drawHUD() {
   const p = L.player;
   sx.imageSmoothingEnabled = false;
@@ -2127,6 +2158,7 @@ function drawHUD() {
     font(5.5 * S);
     sx.fillStyle = '#1b1a22';
     sx.fillText(txt, x + S * 0.5, 13 * S + S * 0.5);
+    hudOutline(txt, x, 13 * S);
     sx.fillStyle = req[k] && n >= req[k] ? '#c8f0a0' : '#ffffff';
     sx.fillText(txt, x, 13 * S);
     x += sx.measureText(txt).width + 7 * S;
@@ -2135,6 +2167,7 @@ function drawHUD() {
   sx.textAlign = 'right';
   sx.fillStyle = 'rgba(20,22,30,0.6)';
   sx.fillText(`${game.levelIndex + 1}. ${L.def.title}`, screen.width - 5 * S + S * 0.5, 12 * S + S * 0.5);
+  hudOutline(`${game.levelIndex + 1}. ${L.def.title}`, screen.width - 5 * S, 12 * S);
   sx.fillStyle = '#ffffff';
   sx.fillText(`${game.levelIndex + 1}. ${L.def.title}`, screen.width - 5 * S, 12 * S);
   sx.textAlign = 'left';
@@ -2340,7 +2373,7 @@ function render() {
     sx.drawImage(view, 0, 0, screen.width, screen.height);
     return drawCard(game.card, byInput('Trykk Enter for å gå til tittelskjermen', 'Trykk A for å gå til tittelskjermen'));
   }
-  if (L.mode) MODES[L.mode].draw(); else drawLevel();
+  if (L.mode) MODES[L.mode].draw(); else drawLevelBack();
   let shx = 0, shy = 0;
   if (L.shake > 0 && game.state === 'play') {
     L.shake--;
@@ -2350,6 +2383,13 @@ function render() {
   sx.fillStyle = '#000';
   if (shx || shy) sx.fillRect(0, 0, screen.width, screen.height);
   sx.drawImage(view, shx, shy, screen.width, screen.height);
+  if (!L.mode) {
+    if (game.state === 'play' || game.state === 'pause') drawLabels(shx, shy);
+    foreCtx.clearRect(0, 0, VW, VH);
+    g = foreCtx;
+    try { drawLevelFront(); } finally { g = viewCtx; }
+    sx.drawImage(fore, shx, shy, screen.width, screen.height);
+  }
   if (game.state === 'play' || game.state === 'pause') {
     if (L.mode && MODES[L.mode].drawText) MODES[L.mode].drawText(); else drawLevelText();
   }

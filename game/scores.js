@@ -279,6 +279,7 @@ function drawLiveScore(y) {
   font(6 * S * scale, 'bold');
   sx.fillStyle = 'rgba(20,22,30,0.6)';
   sx.fillText(`Poeng ${pts}`, x + S * 0.6, y + S * 0.6);
+  hudOutline(`Poeng ${pts}`, x, y);
   sx.fillStyle = pop ? (pop.d > 0 ? '#ffe14a' : '#ff8a70') : '#ffffff';
   sx.fillText(`Poeng ${pts}`, x, y);
   if (pop) {
@@ -295,6 +296,7 @@ function drawLiveScore(y) {
   font(3.8 * S, 'bold');
   sx.fillStyle = 'rgba(20,22,30,0.6)';
   sx.fillText(`${fmtTime(secs)} / ${fmtTime(par)}`, x + S * 0.5, y + 7 * S + S * 0.5);
+  hudOutline(`${fmtTime(secs)} / ${fmtTime(par)}`, x, y + 7 * S);
   sx.fillStyle = secs <= par ? 'rgba(255,255,255,0.85)' : 'rgba(255,200,170,0.85)';
   sx.fillText(`${fmtTime(secs)} / ${fmtTime(par)}`, x, y + 7 * S);
   sx.textAlign = 'left';
