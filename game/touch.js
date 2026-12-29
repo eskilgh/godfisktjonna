@@ -25,6 +25,16 @@
   const padTouches = new Map();
   const forced = new URLSearchParams(location.search).has('touch');
 
+  // iOS Safari ignores user-scalable=no: a quick double tap on A zooms in on the
+  // corner and two thumbs at once read as a pinch. Cancelling the touch events
+  // stops that; the pointer events the controls use still arrive. A finger
+  // lifting is also what iOS accepts as permission to start sound.
+  const noZoom = e => { if (e.cancelable) e.preventDefault(); };
+  for (const ev of ['touchstart', 'touchmove', 'gesturestart', 'gesturechange', 'gestureend', 'dblclick']) {
+    document.addEventListener(ev, noZoom, { passive: false });
+  }
+  document.addEventListener('touchend', e => { noZoom(e); audioInit(); }, { passive: false });
+
   function apply() {
     // The pad and A are separate sources (see setHeld in game.js), so walking
     // and jumping, or steering and reeling, work at the same time.
@@ -137,11 +147,13 @@
   // The first touch also goes fullscreen (and locks landscape) where the browser
   // allows it, so the address bar doesn't eat the picture. Browsers only allow
   // that from a tap, never on load. Once per visit: leaving it again is respected.
+  // Fullscreen is only allowed when the finger lifts, so that part waits for pointerup.
   let autoFull = !forced;
-  addEventListener('pointerdown', e => {
+  addEventListener('pointerdown', e => { if (e.pointerType === 'touch') setTouch(true); }, true);
+  addEventListener('pointerup', e => {
     if (e.pointerType !== 'touch') return;
-    setTouch(true);
-    if (autoFull && canFullscreen() && !isFullscreen() && !standalone()) toggleFullscreen();
+    const own = e.target.closest && e.target.closest('#btnFull');  // that button toggles by itself
+    if (autoFull && !own && canFullscreen() && !isFullscreen() && !standalone()) toggleFullscreen();
     autoFull = false;
   }, true);
   addEventListener('keydown', e => { if (!forced && KEYMAP[e.code]) setTouch(false); }, true);
@@ -239,15 +251,16 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 
   // ---------- system buttons ----------
-  function sysButton(id, action) {
+  function sysButton(id, action, onUp) {
     const b = document.getElementById(id);
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audioInit(); b.classList.add('down'); action(b); });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audioInit(); b.classList.add('down'); if (!onUp) action(b); });
+    b.addEventListener('pointerup', () => { if (onUp && b.classList.contains('down')) action(b); });
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => b.classList.remove('down'));
     return b;
   }
   sysButton('btnPause', () => pressed.add('esc'));
   const mute = sysButton('btnMute', () => pressed.add('mute'));
-  sysButton('btnFull', toggleFullscreen);
+  sysButton('btnFull', toggleFullscreen, true);
   if (!canFullscreen()) document.getElementById('btnFull').remove();
 
   layout();

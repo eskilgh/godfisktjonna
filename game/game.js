@@ -97,9 +97,11 @@ const okPressed = () => pressed.has('ok') || pressed.has('jump') || (tap && game
 
 // ---------- sound ----------
 let actx = null, muted = false;
+// Called from every tap and key press: iOS only starts sound from some of them
+// (lifting a finger, not touching down), so keep retrying until it plays.
 function audioInit() {
   music.unlock();
-  if (actx) return;
+  if (actx) { if (actx.state === 'suspended') actx.resume().catch(() => {}); return; }
   try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* no audio */ }
 }
 
@@ -148,9 +150,8 @@ const music = {
     if (a.paused && !(this.current === 'complete' && a.ended)) a.play().catch(() => {});
   },
   unlock() {
-    if (this.unlocked) return;
     this.unlocked = true;
-    this.apply();
+    this.apply();  // retries a play() the browser refused outside a gesture
   },
 };
 
@@ -2204,14 +2205,24 @@ function pauseButtons() {
     { text: 'Fortsett', act: () => setState('play'), main: true },
     { text: muted ? 'Lyd: av' : 'Lyd: på', act: () => { muted = !muted; music.apply(); } },
   ];
-  if (canFullscreen()) b.push({ text: isFullscreen() ? 'Avslutt fullskjerm' : 'Fullskjerm', act: toggleFullscreen });
+  // Fullscreen needs a finger-up to be allowed on phones, so it acts on pointerup.
+  if (canFullscreen()) b.push({ text: isFullscreen() ? 'Avslutt fullskjerm' : 'Fullskjerm', act: toggleFullscreen, onUp: true });
   b.push({ text: 'Til tittelskjermen', act: () => setState('title') });
   return b;
 }
-function pauseTap(t) {
-  const hit = (game.pauseRects || []).find(r => t.x >= r.x && t.x <= r.x + r.w && t.y >= r.y && t.y <= r.y + r.h);
-  if (hit) hit.act();
+function pauseHit(t) {
+  return (game.pauseRects || []).find(r => t.x >= r.x && t.x <= r.x + r.w && t.y >= r.y && t.y <= r.y + r.h);
 }
+function pauseTap(t) {
+  const hit = pauseHit(t);
+  if (hit && !hit.onUp) hit.act();
+}
+screen.addEventListener('pointerup', e => {
+  if (game.state !== 'pause' || !isTouch()) return;
+  const r = screen.getBoundingClientRect();
+  const hit = pauseHit({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height });
+  if (hit && hit.onUp) hit.act();
+});
 function drawPauseMenu() {
   sx.fillStyle = 'rgba(14,17,26,0.72)';
   sx.fillRect(0, 0, screen.width, screen.height);
@@ -2235,7 +2246,7 @@ function drawPauseMenu() {
     font(7 * S, 'bold');
     sx.fillStyle = b.main ? '#fff6dc' : '#3a2a1a';
     sx.fillText(b.text, bx + bw / 2, by + bh / 2 + 2.5 * S);
-    return { x: bx / screen.width, y: by / screen.height, w: bw / screen.width, h: bh / screen.height, act: b.act };
+    return { x: bx / screen.width, y: by / screen.height, w: bw / screen.width, h: bh / screen.height, act: b.act, onUp: b.onUp };
   });
   sx.textAlign = 'left';
 }
