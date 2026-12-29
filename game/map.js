@@ -205,9 +205,13 @@ function updateMap() {
   if (pressed.has('esc')) setState('title');
 }
 
+// The region map sits against the left edge; where a touch pad overlaps the
+// picture it moves right, so the start of the route (Steinkjer) isn't under it.
+const mapOffsetX = cfg => cfg.view === 'region' ? Math.round(touchOverlap / S) : 0;
+
 function drawMapScreen() {
   const mv = game.mapView, cfg = mv.cfg, map = MAPS[cfg.view];
-  const ox = cfg.view === 'region' ? 0 : 0;
+  const ox = mapOffsetX(cfg);
   R(0, 0, VW, VH, '#e9dfc2');
   g.drawImage(map.canvas, ox, 0);
   const { route } = mv;
@@ -238,7 +242,7 @@ function drawMapScreen() {
 
 function drawMapText() {
   const mv = game.mapView, cfg = mv.cfg, map = MAPS[cfg.view];
-  const def = LEVELS[game.levelIndex];
+  const def = LEVELS[game.levelIndex], ox = mapOffsetX(cfg);
   // Place labels with a dark outline.
   sx.textBaseline = 'middle';
   for (const key of MAP_LABELS[cfg.view]) {
@@ -249,7 +253,7 @@ function drawMapText() {
     font((lake ? 4.6 : 4.2) * S, lake ? 'italic' : 'bold', lake ? 'Georgia, serif' : undefined);
     sx.textAlign = p.align || (p.kind === 'peak' || lake ? 'center' : 'left');
     const dx = p.dx ?? (p.kind === 'peak' || lake ? 0 : 4), dy = p.dy ?? (p.kind === 'peak' ? -7 : 0);
-    const tx = (x + dx) * S, ty = (y + dy) * S;
+    const tx = (ox + x + dx) * S, ty = (y + dy) * S;
     sx.lineWidth = Math.max(2, S * 0.9);
     sx.strokeStyle = lake ? 'rgba(30,50,80,0.7)' : 'rgba(30,24,16,0.85)';
     sx.strokeText(p.name, tx, ty);
@@ -266,7 +270,7 @@ function drawMapText() {
     sx.fillText('▲ Kvigtind (Børgefjell)', (x + 6) * S, 7 * S);
   }
   // Title banner.
-  const panelX = cfg.view === 'region' ? (map.w + 8) * S : (VW - 130) * S;
+  const panelX = cfg.view === 'region' ? (ox + map.w + 8) * S : (VW - 130) * S;
   const panelW = cfg.view === 'region' ? screen.width - panelX - 6 * S : 124 * S;
   const panelY = cfg.view === 'region' ? 20 * S : 6 * S;
   sx.textAlign = 'left';
@@ -291,7 +295,7 @@ function drawMapText() {
   // Scale bar, north arrow and attribution.
   const km = MAP_SCALE_KM[cfg.view];
   const barPx = km / map.kmPerPx;
-  const bx = (cfg.view === 'region' ? map.w + 8 : VW - barPx - 8) * S, by = (VH - 14) * S;
+  const bx = (cfg.view === 'region' ? ox + map.w + 8 : VW - barPx - 8) * S, by = (VH - 14) * S;
   sx.fillStyle = 'rgba(243,234,210,0.85)';
   sx.fillRect(bx - 3 * S, by - 7 * S, barPx * S + 6 * S, 11 * S);
   sx.fillStyle = '#1b1a22';

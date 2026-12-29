@@ -113,7 +113,7 @@ MODES.maze = {
     Lm.ents = [Lm.froydis];
     Lm.tileCanvas = frogRenderTiles(Lm);
     frogSprites();
-    Lm.camX = clamp(sx0 - VW / 2, 0, W * T - VW);
+    Lm.camX = clamp(sx0 - VW / 2, -touchOverlap / S, W * T - VW);
     Lm.camY = clamp(sy0 - VH / 2, 0, H * T - VH);
     return Lm;
   },
@@ -137,7 +137,10 @@ MODES.maze = {
     for (const e of [p, fr]) if (e.bubble && --e.bubble.t <= 0) e.bubble = null;
     if (L.caption && --L.caption.t <= 0) L.caption = null;
     updateParticles();
-    L.camX += (clamp(p.x + 6 - VW / 2, 0, L.w * T - VW) - L.camX) * 0.15;
+    // The boat (start and finish) is in the bottom-left corner: where the D-pad
+    // overlaps the picture, the view may go past the edge, out over the lake.
+    const mx = touchOverlap / S;
+    L.camX += (clamp(p.x + 6 - VW / 2, -mx, L.w * T - VW + mx) - L.camX) * 0.15;
     L.camY += (clamp(p.y + 6 - VH / 2, 0, L.h * T - VH) - L.camY) * 0.15;
   },
 
@@ -305,6 +308,7 @@ function mazeDarkness() {
 
 function mazeDraw() {
   const cx = Math.round(L.camX), cy = Math.round(L.camY);
+  R(0, 0, VW, VH, '#3f7fb0');   // Gollomvatnet beyond the map's edge
   g.drawImage(L.tileCanvas, cx, cy, VW, VH, 0, 0, VW, VH);
   // The boat at the start, on Gollomvatnet.
   const bx = L.boat.x - cx, by = L.boat.y - cy;
