@@ -118,6 +118,7 @@ function audioInit() {
 const MUSIC_FILES = {
   main: 'music/Gofesktjonna-8bit.mp3',
   vinter: 'music/Gofesktjonna-Vinter.mp3',
+  godnatt: 'music/Gofesktjonna-Godnatt-NES-Sluttmiks.mp3',
   complete: 'music/Gofesktjonna-Level-Complete.mp3',
   // The orchestral version for the end credits (~10 MB: fetched during the last chapter).
   credits: 'music/Gofesktjonna-Med-Orkester.mp3',

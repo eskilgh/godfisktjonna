@@ -522,6 +522,7 @@ const LEVELS = [
     map: { view: 'local', route: ['godfisk', 'gamma'], caption: 'Gamma stod på den andre sida av Godfisktjønna.' },
     title: 'Gammekveld',
     theme: THEMES.night,
+    music: 'godnatt',
     intro: [
       'På den andre sida av Godfisktjønna stod det ei torvgamme, bygd på tradisjonell samisk måte. Etter at hytta var ferdig, ble gamma brukt som et slags lysthus.',
       'Vi måtte fjerne gammelt bjørkeris fra jordgolvet og legge utover friskt, nyskåret ris. Det gikk med store mengder, det måtte være et tjukt lag under reinskinnene som vi satt på.',
