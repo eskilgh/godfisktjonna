@@ -152,6 +152,7 @@
   // Fullscreen is only allowed when the finger lifts, so that part waits for pointerup.
   let autoFull = !forced;
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') setTouch(true); }, true);
+  addEventListener('touchstart', () => setTouch(true), { capture: true, passive: true });
   addEventListener('pointerup', e => {
     if (e.pointerType !== 'touch') return;
     const own = e.target.closest && e.target.closest('#btnFull');  // that button toggles by itself
@@ -160,17 +161,47 @@
   }, true);
   addEventListener('keydown', e => { if (!forced && KEYMAP[e.code] && e.target.tagName !== 'INPUT') setTouch(false); }, true);
 
+  // ---------- fingers ----------
+  // Each zone follows its own fingers. Phones get touch events: every browser
+  // reports each finger there, while Firefox on Android loses the second
+  // finger's pointer events, so two thumbs (walk + jump) didn't work. Touch
+  // events stay with the element they started on, so no capture is needed.
+  // Pointer events are kept for the mouse (and ?touch on a computer).
+  const hasTouch = 'ontouchstart' in window;
+  function track(zone, start, move, end) {
+    const each = (e, fn) => {
+      if (e.cancelable) e.preventDefault();
+      for (const t of e.changedTouches) fn('t' + t.identifier, t.clientX, t.clientY);
+    };
+    zone.addEventListener('touchstart', e => { audioInit(); each(e, start); }, { passive: false });
+    zone.addEventListener('touchmove', e => each(e, move), { passive: false });
+    for (const ev of ['touchend', 'touchcancel']) zone.addEventListener(ev, e => each(e, end), { passive: false });
+
+    const mine = e => !(hasTouch && e.pointerType === 'touch');
+    zone.addEventListener('pointerdown', e => {
+      if (!mine(e)) return;
+      e.preventDefault();
+      audioInit();
+      try { zone.setPointerCapture(e.pointerId); } catch (err) { /* synthetic or already-released pointer */ }
+      start('p' + e.pointerId, e.clientX, e.clientY);
+    });
+    zone.addEventListener('pointermove', e => { if (mine(e)) move('p' + e.pointerId, e.clientX, e.clientY); });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      zone.addEventListener(ev, e => { if (mine(e)) end('p' + e.pointerId, e.clientX, e.clientY); });
+    }
+  }
+
   // ---------- D-pad ----------
   // Directions are read from the thumb's position relative to the drawn pad,
   // anywhere in the left zone.
   let padId = null;
-  function padUpdate(e) {
-    padTouches.delete(e.pointerId);
-    padTouches.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
-    padId = e.pointerId;
+  function padUpdate(id, x, y) {
+    padTouches.delete(id);
+    padTouches.set(id, { x, y });
+    padId = id;
     const r = pad.getBoundingClientRect();
-    const dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
-    const dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+    const dx = (x - (r.left + r.width / 2)) / (r.width / 2);
+    const dy = (y - (r.top + r.height / 2)) / (r.height / 2);
     const want = { left: false, right: false, jump: false, down: false };
     const h = dx < 0 ? 'left' : 'right', v = dy < 0 ? 'jump' : 'down';
     if (Math.hypot(dx, dy) > 0.22) {
@@ -201,27 +232,17 @@
     for (const k in arms) arms[k].classList.remove('on');
     apply();
   }
-  zoneL.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    audioInit();
-    try { zoneL.setPointerCapture(e.pointerId); } catch (err) { /* synthetic or already-released pointer */ }
-    padUpdate(e);
+  track(zoneL, padUpdate, (id, x, y) => {
+    if (!padTouches.has(id)) return;
+    if (id === padId) padUpdate(id, x, y);
+    else padTouches.set(id, { x, y });
+  }, id => {
+    if (!padTouches.delete(id)) return;
+    if (!padTouches.size) return padRelease();
+    if (id !== padId) return;
+    const [last, at] = [...padTouches].pop();
+    padUpdate(last, at.x, at.y);
   });
-  zoneL.addEventListener('pointermove', e => {
-    if (!padTouches.has(e.pointerId)) return;
-    e.preventDefault();
-    if (e.pointerId === padId) padUpdate(e);
-    else padTouches.set(e.pointerId, { clientX: e.clientX, clientY: e.clientY });
-  });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    zoneL.addEventListener(ev, e => {
-      if (!padTouches.delete(e.pointerId)) return;
-      if (!padTouches.size) return padRelease();
-      if (e.pointerId !== padId) return;
-      const [id, last] = [...padTouches].pop();
-      padUpdate({ pointerId: id, clientX: last.clientX, clientY: last.clientY });
-    });
-  }
 
   // ---------- A ----------
   const aIds = new Set();
@@ -231,21 +252,15 @@
     source.a = {};
     apply();
   }
-  zoneR.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    audioInit();
-    aIds.add(e.pointerId);
-    try { zoneR.setPointerCapture(e.pointerId); } catch (err) { /* synthetic or already-released pointer */ }
+  track(zoneR, id => {
+    aIds.add(id);
     btnA.classList.add('down');
     source.a = { jump: true };
     apply();
+  }, () => {}, id => {
+    if (!aIds.delete(id) || aIds.size) return;
+    aRelease();
   });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    zoneR.addEventListener(ev, e => {
-      if (!aIds.delete(e.pointerId) || aIds.size) return;
-      aRelease();
-    });
-  }
 
   // A notification or app switch can swallow the pointer-up; let go of everything.
   const releaseAll = () => { padRelease(); aRelease(); };
