@@ -784,6 +784,7 @@ function updateEnemy(e, p) {
 // der den pløyde ei svart fure gjennom tyrihjelmkrattet inntil den stansa mot en bjørklegg.»
 function updateBoulder(e, p) {
   e.state = e.state || 'rest';
+  if (e.debris) updateDebris(e);
   const groundUnder = () => {
     const tx = Math.floor((e.x + 14) / T), ty = Math.floor((e.y + e.h + 1) / T);
     return tx >= 0 && tx < L.w && isSolid(tx, ty);
@@ -793,60 +794,89 @@ function updateBoulder(e, p) {
     // Tipping point: the middle of the stone is past the edge.
     const midTx = Math.floor((e.x + 14) / T), ty = Math.floor((e.y + e.h + 1) / T);
     if (!isSolid(midTx, ty)) {
-      e.state = 'fall'; e.vy = 0; e.vx = 0.8; e.trail = [];
+      e.state = 'roll'; e.vy = 0; e.vx = 0.8; e.onGround = false; e.trail = []; e.hop = 0; e.hv = 0; e.bumpT = 10; e.debris = [];
       L.cutscene = true;
       say(p, '«Der gikk den!»', 90);
       ROCK_SFX.tip();
       music.duck(420);
     }
-  } else if (e.state === 'fall') {
-    // Tumbling down the cliff, crashing off ledge after ledge.
-    e.vy = Math.min(e.vy + 0.3, 7.5);
-    e.x += e.vx;
-    e.y += e.vy;
-    e.spin = (e.spin || 0) + 1 + Math.abs(e.vx);
-    const midY = Math.floor((e.y + e.h / 2) / T);
-    if (e.vx < 0 && isSolid(Math.floor(e.x / T), midY)) { e.x = (Math.floor(e.x / T) + 1) * T; e.vx = -e.vx * 0.6; boulderImpact(e, 0.5); }
-    if (e.vx > 0 && (e.x + e.w >= L.w * T || isSolid(Math.floor((e.x + e.w) / T), midY))) {
-      e.x = Math.min(L.w * T, Math.floor((e.x + e.w) / T) * T) - e.w; e.vx = -e.vx * 0.6; boulderImpact(e, 0.5);
-    }
-    if (L.t % 3 === 0) L.particles.push({ x: e.x + 14, y: e.y + 4, vx: (Math.random() - 0.5), vy: -0.4, life: 30, c: '#b0a898', s: 2 });
-    if (e.vy > 0 && groundUnder()) {
-      const row = Math.floor((e.y + e.h + 1) / T);
-      e.y = row * T - e.h;
-      const final = row >= L.h - 3;
-      const col = Math.floor((e.x + 14) / T);
-      if (e.vy > 2.2) {
-        boulderImpact(e, Math.min(1.5, e.vy / 5));
-        e.vy = -Math.min(final ? 2.5 : 4.5, e.vy * (final ? 0.35 : 0.5));
-        // Ledges grow out of the cliff on the left, or out of the far side on the right:
-        // the stone bounces away from whichever it hit.
-        e.vx = (final ? Math.sign(e.vx || 1) : boulderAway(col)) * (1.4 + Math.random() * 0.5);
-      } else if (!final) {
-        e.vy = 0;
-        e.vx = boulderAway(col) * 1.8;
-      } else {
-        const birch = L.ents.find(d => d.type === 'decor' && d.kind === 'birch' && Math.abs(d.y - (e.y + e.h)) < 8 && d.x > e.x - 8);
-        e.state = 'roll';
-        e.vx = birch ? 1.6 : -1.6;
-        e.vy = 0;
-        puff(e.x + 14, e.y + e.h, '#a89a80', 20, 2);
-        ROCK_SFX.land();
-      }
-    }
   } else if (e.state === 'roll') {
+    // Down the mountainside like the climb up: hugging the slope and gathering
+    // speed going down, slowing a little on the flat bits. It bounces as it goes:
+    // e.hop is its height above the ground (drawn, not physical), so a jump on a
+    // steep slope never leaves it hanging far above the hillside.
     e.x += e.vx;
-    e.spin = (e.spin || 0) + 2;
-    e.trail.push(e.x + 14);
-    const birch = L.ents.find(d => d.type === 'decor' && d.kind === 'birch' && d.x > e.x && d.x - (e.x + e.w) < 4 && Math.abs(d.y - (e.y + e.h)) < 8);
-    if (birch || e.x + e.w >= L.w * T - 2) {
-      e.state = 'still'; e.holdT = 70;
-      // The bark scraped off the birch.
-      for (let i = 0; i < 14; i++) L.particles.push({ x: e.x + e.w, y: e.y + 6 + Math.random() * 14, vx: Math.random() * 1.5, vy: -Math.random() * 1.5, life: 50, c: i % 2 ? '#ece7dc' : '#2a2a2a', s: 1, grav: 0.05 });
-      ROCK_SFX.crack();
-    } else if (L.t % 4 === 0) {
+    const mid = e.x + 14, gy = groundY(mid, e.y + e.h - 12);
+    if (e.onGround && gy - (e.y + e.h) <= Math.abs(e.vx) + 2) {
+      e.y = gy - e.h;
+      e.vy = 0;
+      const fall = groundY(mid + 6, gy - 12) - groundY(mid - 6, gy - 12);   // 12 on a full slope
+      e.vx = clamp(e.vx + fall * 0.012 - 0.008, 1, 3.4);
+      // Kicks: off rough ground on the slopes, and a bigger one where a slope
+      // flattens out (the stone slams into the flat bit).
+      const ploughing = e.trail.length > 0;
+      if (!ploughing && !e.hop) {
+        if (e.lastFall >= 6 && fall < 3 && e.vx > 2) e.hv = 4.2 + Math.random() * 0.8;
+        else if (fall >= 6 && --e.bumpT <= 0) { e.hv = 2.4 + Math.random() * 1.6; e.bumpT = 4 + Math.random() * 10; }
+        if (e.hv > 0) e.hop = 0.01;
+      }
+      e.lastFall = fall;
+      if (e.hop > 0) {
+        e.hop += e.hv;
+        e.hv -= 0.3;
+        if (e.hop <= 0) {
+          e.hop = 0;
+          const v = -e.hv;
+          boulderBump(e, v);
+          // Smaller echo bounces until it settles.
+          e.hv = v > 1.5 ? v * 0.5 : 0;
+          if (e.hv > 0) e.hop = 0.01;
+        }
+      }
+    } else {
+      e.onGround = false;
+      e.vy = Math.min(e.vy + 0.3, 7.5);
+      if (e.y + e.h + e.vy >= gy) {
+        e.y = gy - e.h;
+        if (e.vy > 1.6) boulderImpact(e, Math.min(1, e.vy / 6));
+        if (!e.landed) { e.landed = true; ROCK_SFX.land(); }
+        e.vy = 0;
+        e.onGround = true;
+      } else e.y += e.vy;
+    }
+    e.spin = (e.spin || 0) + e.vx * 1.4;
+    const grass = tileAt(Math.floor(mid / T), Math.floor((e.y + e.h + 2) / T)) === '#';
+    if (!e.hop || e.hop < 3) {
+      for (let i = 0; i < 2; i++) L.particles.push({ x: mid - 8 - Math.random() * 8, y: e.y + e.h - 3 - Math.random() * 6, vx: -e.vx * (0.15 + Math.random() * 0.2), vy: -0.3 - Math.random() * 0.6, life: 30 + Math.random() * 25, c: grass ? (i ? '#8a7a5a' : '#a89a80') : (i ? '#b0a898' : '#c8c2b6'), s: 2 + (Math.random() < 0.4 ? 1 : 0) });
+      if (grass && L.t % 2 === 0) L.particles.push({ x: mid - 6, y: e.y + e.h - 2, vx: -1 - Math.random() * 1.5, vy: -1.5 - Math.random() * 1.5, life: 40, c: Math.random() < 0.5 ? '#5a4632' : '#4e7a34', s: 2, grav: 0.15 });
+    }
+    if (e.onGround && L.t % 9 === 0) ROCK_SFX.grind();
+    // Through the tyrihjelm: a black furrow, flattened stalks, flying petals.
+    const plants = L.ents.filter(d => d.type === 'decor' && d.kind === 'tyrihjelm' && d.x < e.x + e.w - 4 && d.x + 14 > e.x + 4 && Math.abs(d.y - (e.y + e.h)) < 10);
+    if (plants.length && e.onGround) {
+      e.vx = Math.max(1.4, e.vx * 0.985);
+      e.trail.push({ x: mid, y: e.y + e.h });
+      for (const d of plants) if (!d.flat) {
+        d.flat = true;
+        for (let i = 0; i < 6; i++) L.particles.push({ x: d.x + 8, y: d.y - 10, vx: (Math.random() - 0.3) * 2, vy: -Math.random() * 2, life: 45, c: i % 2 ? '#6a5ad0' : '#4a4ab0', s: 1, grav: 0.06 });
+      }
       if (L.t % 8 === 0) ROCK_SFX.plough();
-      L.particles.push({ x: e.x + 4, y: e.y + e.h - 2, vx: -0.6, vy: -0.8, life: 25, c: '#4e7a34', s: 1, grav: 0.08 });
+    }
+    // The birch at the foot stops it, and shakes from the blow.
+    const birch = L.ents.find(d => d.type === 'decor' && d.kind === 'birch' && d.x + 7 - (e.x + e.w) < 2 && d.x + 7 > e.x && Math.abs(d.y - (e.y + e.h)) < 10);
+    if (birch || e.x + e.w >= L.w * T - 2) {
+      if (birch) {
+        e.x = birch.x + 7 - e.w;
+        birch.hitT = L.t;
+        for (let i = 0; i < 14; i++) L.particles.push({ x: e.x + e.w, y: e.y + 6 + Math.random() * 14, vx: Math.random() * 1.5, vy: -Math.random() * 1.5, life: 50, c: i % 2 ? '#ece7dc' : '#2a2a2a', s: 1, grav: 0.05 });
+        for (let i = 0; i < 36; i++) L.particles.push({ x: birch.x - 4 + Math.random() * 26, y: birch.y - 46 + Math.random() * 18, vx: (Math.random() - 0.5) * 1.6 + 0.3, vy: -Math.random() * 0.8, life: 120 + Math.random() * 80, c: i % 3 ? (i % 2 ? '#5e9e46' : '#447a34') : '#8cc06a', s: 1 + (i % 4 === 0 ? 1 : 0), grav: 0.012 });
+        puff(e.x + e.w, e.y + e.h - 4, '#a89a80', 26, 2.5);
+      }
+      e.state = 'still'; e.holdT = 110;
+      L.hitStop = 7;
+      L.shake = Math.max(L.shake || 0, 24);
+      ROCK_SFX.land();
+      ROCK_SFX.crack();
     }
   } else if (e.state === 'still') {
     if (--e.holdT <= 0) {
@@ -859,10 +889,48 @@ function updateBoulder(e, p) {
   }
 }
 
-// Ledges grow from the cliff (left half of the drop) or the far wall (right half).
-function boulderAway(col) {
-  const [z0, z1] = L.def.boulderZone || [26, 32];
-  return col < (z0 + z1) / 2 ? 1 : -1;
+// The stone landing from a bounce on the mountainside: dust, a thud, and a
+// small shake for the bigger ones.
+function boulderBump(e, v) {
+  if (v > 2.6) {
+    for (let i = 0; i < v * 1.2; i++) {
+      e.debris.push({ x: e.x + 4 + Math.random() * 20, y: e.y + e.h - 6, vx: e.vx * (0.6 + Math.random() * 0.7), vy: -1.5 - Math.random() * 2.5, r: 1.5 + Math.random() * 2, spin: 0, life: 200 + Math.random() * 120 });
+    }
+  }
+  if (v > 3.2) { boulderImpact(e, Math.min(1, v / 7)); return; }
+  puff(e.x + 14, e.y + e.h, '#a89a80', Math.round(4 + v * 4), 1 + v * 0.3);
+  for (let i = 0; i < v * 2; i++) L.particles.push({ x: e.x + 6 + Math.random() * 16, y: e.y + e.h - 2, vx: (Math.random() - 0.5) * 2.5, vy: -0.5 - Math.random() * 1.5, life: 35, c: i % 2 ? '#7d828a' : '#6a5a44', s: 2, grav: 0.18 });
+  if (v > 2) L.shake = Math.max(L.shake || 0, Math.round(v * 3));
+  tone(70 + Math.random() * 20, 0.12 + v * 0.03, 'triangle', Math.min(0.09, 0.025 + v * 0.02), -30);
+}
+
+// Pebbles knocked loose by the stone, bouncing and rolling down after it.
+function updateDebris(e) {
+  for (const d of e.debris) {
+    d.life--;
+    d.vy = Math.min(d.vy + 0.3, 6);
+    d.x += d.vx;
+    const gy = groundY(d.x, d.y - 6);
+    if (d.y + d.vy + d.r >= gy) {
+      d.y = gy - d.r;
+      const fall = groundY(d.x + 4, gy - 8) - groundY(d.x - 4, gy - 8);
+      d.vy = d.vy > 1.6 ? -d.vy * 0.4 : 0;
+      d.vx = fall > 3 ? Math.min(3.2, d.vx + 0.08) : d.vx * 0.96;
+    } else d.y += d.vy;
+    d.spin += d.vx / d.r;
+  }
+  e.debris = e.debris.filter(d => d.life > 0 && Math.abs(d.vx) > 0.05 && d.x < L.w * T);
+}
+
+// Top of the ground (slopes included) at world x, at or below y0.
+function groundY(x, y0) {
+  const tx = Math.floor(x / T);
+  for (let ty = Math.max(0, Math.floor(y0 / T)); ty < L.h; ty++) {
+    const c = tileAt(tx, ty);
+    if (SLOPES.has(c)) return slopeSurface(c, tx, ty, x);
+    if (SOLID.has(c)) return ty * T;
+  }
+  return L.h * T;
 }
 
 function boulderImpact(e, power) {
@@ -1102,7 +1170,7 @@ function drawDarkness() {
 function updateCamera(instant) {
   const p = L.player;
   const stone = L.cutscene && L.ents.find(e => e.kind === 'boulder' && e.type === 'goal');
-  const fx = stone ? stone.x + 14 : p.x + p.w / 2 + p.face * 24, fy = stone ? stone.y + 12 : p.y + p.h / 2;
+  const fx = stone ? stone.x + 14 + (stone.vx || 0) * 16 : p.x + p.w / 2 + p.face * 24, fy = stone ? stone.y + 12 : p.y + p.h / 2;
   const tx = clamp(fx - VW / 2, 0, Math.max(0, L.w * T - VW));
   const ty = clamp(fy - VH * 0.55, 0, Math.max(0, L.h * T - VH));
   if (instant) { L.camX = tx; L.camY = ty; return; }
@@ -1112,6 +1180,8 @@ function updateCamera(instant) {
 }
 
 function updateLevel() {
+  // A few frozen frames sell a heavy hit (the stone against the birch).
+  if (L.hitStop > 0) { L.hitStop--; return; }
   L.t++;
   const p = L.player;
   updateEnts(p);
@@ -1411,10 +1481,15 @@ function drawWater() {
 
 // ---------- decor ----------
 const DECOR = {
-  birch(x, b) {
-    R(x + 7, b - 30, 3, 30, '#ece7dc');
-    R(x + 7, b - 24, 2, 1, '#2a2a2a'); R(x + 8, b - 16, 2, 1, '#2a2a2a'); R(x + 7, b - 9, 1, 1, '#2a2a2a');
-    blob(x + 9, b - 36, 8, '#4e8a3c'); blob(x + 4, b - 31, 5, '#5e9e46'); blob(x + 14, b - 30, 5, '#447a34');
+  birch(x, b, e) {
+    // After a hit (e.hitT, the stone on Rokjikjin) it shakes, dying down over ~3 s;
+    // the trunk bends more towards the top.
+    const since = e && e.hitT != null ? L.t - e.hitT : Infinity;
+    const sway = since < 180 ? Math.sin(since * 0.8) * 6 * (1 - since / 180) ** 1.5 : 0;
+    const at = h => Math.round(sway * h / 36);
+    for (let y = 0; y < 30; y += 6) R(x + 7 + at(y + 3), b - y - 6, 3, 6, '#ece7dc');
+    R(x + 7 + at(24), b - 24, 2, 1, '#2a2a2a'); R(x + 8 + at(16), b - 16, 2, 1, '#2a2a2a'); R(x + 7 + at(9), b - 9, 1, 1, '#2a2a2a');
+    blob(x + 9 + at(36), b - 36, 8, '#4e8a3c'); blob(x + 4 + at(31), b - 31, 5, '#5e9e46'); blob(x + 14 + at(30), b - 30, 5, '#447a34');
   },
   spruce(x, b) {
     R(x + 7, b - 6, 3, 6, '#4a3222');
@@ -1542,7 +1617,14 @@ const DECOR = {
     blob(x + 5, b - 7, 4, '#4e8a3c');
     blob(x + 11, b - 6, 4, '#447a34');
   },
-  tyrihjelm(x, b) {
+  tyrihjelm(x, b, e) {
+    if (e && e.flat) {
+      // Flattened by the stone: broken stalks lying in the furrow.
+      blob(x + 8, b - 3, 5, '#2e4a28');
+      R(x + 2, b - 3, 12, 1, '#2e5228');
+      R(x + 4, b - 4, 2, 1, '#4a4ab0'); R(x + 10, b - 2, 2, 1, '#6a5ad0');
+      return;
+    }
     blob(x + 8, b - 6, 7, '#3e6a34');
     for (const [dx, h] of [[3, 16], [7, 20], [11, 15], [14, 12]]) {
       R(x + dx, b - h, 1, h - 4, '#2e5228');
@@ -1550,7 +1632,19 @@ const DECOR = {
     }
   },
   boulder(x, b, e) {
-    if (e.trail && e.trail.length) for (const tx of e.trail) R(tx - L.camX - 4, b - 1, 8, 2, '#1e1a14');
+    // The black furrow through the tyrihjelm.
+    if (e.trail && e.trail.length) for (const t of e.trail) R(t.x - L.camX - 4, t.y - L.camY - 2, 8, 3, '#1e1a14');
+    for (const d of e.debris || []) {
+      const dx = d.x - L.camX, dy = d.y - L.camY;
+      blob(dx, dy, Math.round(d.r), '#7d828a');
+      R(dx + Math.cos(d.spin) * d.r * 0.5, dy + Math.sin(d.spin) * d.r * 0.5, 1, 1, '#4e5258');
+    }
+    // Bouncing down the mountain: a shadow stays on the ground below it.
+    if (e.hop > 0) {
+      const r = Math.max(4, 11 - e.hop * 0.4);
+      R(x + 14 - r, b - 2, r * 2, 2, 'rgba(0,0,0,0.25)');
+      b -= Math.round(e.hop);
+    }
     blob(x + 14, b - 12, 12, '#7d828a');
     blob(x + 10, b - 16, 5, '#9aa0a8');
     const k = Math.floor((e.spin || 0) / 6) % 4;

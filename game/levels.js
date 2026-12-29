@@ -585,7 +585,7 @@ const LEVELS = [
       'En egen dragning på meg hadde den nærmeste lille fjelltoppen, Rokjikjin, eller på samisk Rovhtjetje. Den stakk opp over landskapet som hodet til et troll.',
       'Jeg prøvde flere ganger å overtale de andre til å bli med på en tur dit, den lå jo bare tre–fire kilometer unna. Det endte med at jeg tok turen aleine.',
     ],
-    hint: 'Klatre opp fjellsida til toppen. Steiner løsner fra steinura og kommer rullende – hopp over dem! Pass deg for fjellvåken, og vipp den store steinen utfor stupet på toppen.',
+    hint: 'Klatre opp fjellsida til toppen. Steiner løsner fra steinura og kommer rullende – hopp over dem! Pass deg for fjellvåken, og vipp den store steinen på toppen ned fjellsida.',
     outro: [
       'Jeg kom meg opp til toppen og kunne nyte utsikten til alle kanter. Den var storslagen; Rokjikjin ligger i et område uten andre fjell i umiddelbar nærhet.',
       'På to sider var det loddrette stup ned fra toppen.',
@@ -593,16 +593,17 @@ const LEVELS = [
     verse: VERSE.fjell,
     winSay: '«Rokjikjin itj å gløm!»',
     winCaption: 'Jeg ble frista til å velte ned en svær stein. Den pløyde ei svart fure gjennom tyrihjelmkrattet inntil den stansa mot en bjørklegg.',
-    // The stone tumbles down the drop between these tile columns (see boulderAway).
-    boulderZone: [62, 76],
     rocks: { from: 16, to: 51, every: [120, 190] },
     build() {
-      const b = new LevelBuilder(76, 40);
+      const b = new LevelBuilder(114, 40);
       b.begin(3, 36);
       // The mountainside, from the birch forest at the foot to the troll head on top.
       b.terrain(0, 36, [
         ['flat', 8], ['up', 5], ['flat', 4], ['up', 3], ['step', 2], ['flat', 5], ['up', 6], ['flat', 3],
         ['up', 4], ['step', 1], ['flat', 4], ['mat', 'S'], ['up', 4], ['flat', 3], ['up', 3], ['step', 2], ['flat', 10],
+        // Beyond the summit the mountain falls away again: scree first, then the
+        // grassy lia below, where the stone ends up.
+        ['down', 8], ['flat', 2], ['down', 6], ['flat', 3], ['mat', '#'], ['down', 7], ['flat', 2], ['down', 10], ['flat', 14],
       ]);
       b.decor('sign', 3, 36, { label: 'ROKJIKJIN' });
       for (const x of [0, 5, 13, 15]) b.decor('birch', x, x < 8 ? 36 : 31);
@@ -615,17 +616,15 @@ const LEVELS = [
       b.narr(44, 'Da ble jeg overraska av fugleskrik over hodet på meg. Det var en fjellvåk som tydeligvis var lite begeistra for å få gjester nær reiret sitt.');
       b.enemy('vaak', 46, 4, { range: 5 });
       b.say(50, '«Jeg var så bestemt på å nå toppen at jeg fortsatte!»');
-      // The summit, and the sheer drop beyond it where the stone goes.
+      // The summit; the stone goes down the far side.
       b.goal('boulder', 57, 6);
       // Rokjikjin – Rovhtjetje – has also been a holy place for the Sámi.
       b.decor('samiflag', 53, 6);
-      b.ground(62, 76, 37);
-      b.fill(62, 67, 14, 14, 'S');
-      b.fill(69, 76, 21, 21, 'S');
-      b.fill(62, 67, 28, 28, 'S');
-      b.fill(69, 76, 33, 33, 'S');
-      for (const x of [64, 66, 68, 70]) b.decor('tyrihjelm', x, 37);
-      b.decor('birch', 73, 37);
+      // At the foot: the tyrihjelm thicket the stone ploughs through, and the birch
+      // that stops it.
+      for (let x = 100; x <= 107; x++) b.decor('tyrihjelm', x, 37);
+      b.decor('birch', 109, 37);
+      b.decor('birch', 112, 37);
       return b.done();
     },
   },
