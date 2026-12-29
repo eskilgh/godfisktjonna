@@ -98,7 +98,7 @@
   /* Name for the high score list, over the score screen. Big text: iOS zooms
      into inputs under 16px. */
   #namebox {
-    position: fixed; z-index: 4; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px); transform: translateX(-50%);
+    position: fixed; z-index: 4; left: 50%; top: 55%; transform: translate(-50%, -50%);
     display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px;
     background: #f3ead2; border: 2px solid #7a5a3a; box-shadow: 0 6px 24px rgba(0,0,0,.5); font: 16px Georgia, serif; color: #3a2a1a;
   }
@@ -143,6 +143,7 @@
   // Decide on touch controls before the game sizes its canvas.
   if (matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch')) document.body.classList.add('touch');
 </script>
+<!-- The deploy stamps ?v=<commit> on every script, so a phone never mixes old and new files. -->
 <script src="sprites.js"></script>
 <script src="levels.js"></script>
 <script src="mapdata.js"></script>

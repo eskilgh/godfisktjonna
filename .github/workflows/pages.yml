@@ -31,6 +31,12 @@ jobs:
           mkdir -p _site
           cp index.html _site/
           cp -r game _site/game
+          # Stamp the commit on every script and the manifest so a browser never mixes
+          # cached old files with new ones, and show it on the title screen.
+          v=${GITHUB_SHA::7}
+          sed -i -E "s/(src|href)=\"([^\":]+\.(js|webmanifest))\"/\1=\"\2?v=$v\"/g" _site/game/index.html
+          sed -i "s/const GAME_VERSION = 'dev';/const GAME_VERSION = '$v';/" _site/game/game.js
+          grep -q "?v=$v" _site/game/index.html
 
       - uses: actions/configure-pages@v5
 

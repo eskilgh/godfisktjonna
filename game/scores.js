@@ -128,14 +128,14 @@ const scores = (() => {
 })();
 scores.flush();
 
-// ---------- the score screen after each chapter ----------
-// game.result holds the chapter's points; the player types a name (remembered,
-// prefilled, so a phone can be passed around the family) and it is saved.
+// ---------- the player's name, asked when a new game starts ----------
+// Prefilled with the last name, so one tap goes on (and a phone can be passed
+// around the family). Skipping plays without saving scores.
 const nameBox = (() => {
   const form = document.getElementById('namebox');
   if (!form || !form.querySelector) return null;
   const input = form.querySelector('input');
-  let done = null, closedAt = 0;
+  let done = null;
   form.addEventListener('submit', e => {
     e.preventDefault();
     const v = input.value.trim().slice(0, 16);
@@ -146,7 +146,6 @@ const nameBox = (() => {
   form.addEventListener('keydown', e => { if (e.key === 'Escape') close(null); });
   function close(v) {
     form.hidden = true;
-    closedAt = game.t;
     document.body.classList.remove('typing');
     input.blur();
     const cb = done;
@@ -155,8 +154,6 @@ const nameBox = (() => {
   }
   return {
     get open() { return !form.hidden; },
-    // Frames since the box closed, so the tap on «Lagre» doesn't also continue.
-    get since() { return game.t - closedAt; },
     ask(cb) {
       done = cb;
       input.value = scores.name;
@@ -190,21 +187,32 @@ function showRunTotal() {
   game.run = null;
   enterScore(r);
 }
-function enterScore(r) {
-  r.status = scores.testMode ? 'test' : 'naming';
-  setState('score');
-  scores.load(r.board);
-  if (scores.testMode || !nameBox) return;
+function askName() {
+  setState('name');
+  if (!nameBox) return beginRun(null);
   nameBox.ask(name => {
-    if (!name) { r.status = 'skipped'; return; }
-    scores.name = name;
-    r.name = name;
-    r.status = 'saving';
-    scores.submit(r).then(rank => { r.status = 'saved'; r.rank = rank; }, err => { r.status = 'error'; r.error = String(err); });
+    if (name) scores.name = name;
+    beginRun(name);
   });
 }
+function beginRun(name) {
+  game.playerName = name;
+  game.run = { next: 0, chapters: [] };  // a full run adds up to the whole-game list
+  startMap(0);
+}
+
+// ---------- the score screen after each chapter ----------
+// game.result holds the chapter's points; they are saved under the name given
+// at the start.
+function enterScore(r) {
+  r.status = scores.testMode ? 'test' : game.playerName ? 'saving' : 'skipped';
+  setState('score');
+  scores.load(r.board);
+  if (r.status !== 'saving') return;
+  r.name = game.playerName;
+  scores.submit(r).then(rank => { r.status = 'saved'; r.rank = rank; }, err => { r.status = 'error'; r.error = String(err); });
+}
 function scoreStep() {
-  if (nameBox && (nameBox.open || nameBox.since < 12)) return;
   if (game.stateT > 20 && okPressed()) {
     if (game.result.total) { game.card = EPILOGUE; setState('end'); return; }
     const runDone = game.run && game.run.next >= LEVELS.length;
@@ -345,11 +353,10 @@ function drawScore() {
   sx.textAlign = 'left';
   sx.fillStyle = r.status === 'error' ? '#a0302a' : '#5a4a3a';
   const status = {
-    naming: 'Skriv navnet ditt for å komme på lista',
     saving: 'Lagrer …',
     saved: `Lagret, ${r.name}! Du er nr. ${r.rank} på lista.`,
     error: 'Fikk ikke lagret nå – prøver igjen neste gang.',
-    skipped: 'Ikke lagret.',
+    skipped: 'Spiller uten navn – poengene lagres ikke.',
     test: 'Testmodus (debug-adresse): poengene lagres ikke.',
   }[r.status];
   if (status) sx.fillText(status, lx, y + h - 6 * S);
@@ -359,7 +366,22 @@ function drawScore() {
   sx.textAlign = 'center';
   font(4.6 * S, 'bold');
   sx.fillStyle = Math.floor(game.t / 30) % 2 ? '#f3ead2' : '#c8bfa6';
-  if (!(nameBox && nameBox.open)) sx.fillText(byInput('Trykk Enter / mellomrom for å fortsette', 'Trykk A for å fortsette'), screen.width / 2, screen.height - 7 * S);
+  sx.fillText(byInput('Trykk Enter / mellomrom for å fortsette', 'Trykk A for å fortsette'), screen.width / 2, screen.height - 7 * S);
+  sx.textAlign = 'left';
+}
+
+// Behind the name box: the character select, dimmed, with the question.
+function drawNameScreen() {
+  drawSelect();
+  sx.fillStyle = 'rgba(14,17,26,0.8)';
+  sx.fillRect(0, 0, screen.width, screen.height);
+  sx.textAlign = 'center';
+  font(11 * S, 'bold', 'Georgia, serif');
+  sx.fillStyle = '#fff6dc';
+  sx.fillText('Hva heter du?', screen.width / 2, 48 * S);
+  font(5.5 * S, 'italic', 'Georgia, serif');
+  sx.fillStyle = '#e8e4d8';
+  sx.fillText('Poengene dine etter hvert kapittel havner på topplista under dette navnet.', screen.width / 2, 64 * S);
   sx.textAlign = 'left';
 }
 

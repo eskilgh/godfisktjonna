@@ -1175,8 +1175,7 @@ function step() {
       }
       if (game.stateT > 10 && (pressed.has('ok') || pressed.has('jump'))) {
         game.charKey = CHAR_KEYS[game.sel];
-        game.run = { next: 0, chapters: [] };  // a full run adds up to the whole-game list
-        startMap(0);
+        askName();
       }
       if (pressed.has('esc')) setState('title');
       break;
@@ -2098,6 +2097,7 @@ function drawMenuBackdrop() {
   L = saved;
 }
 
+const GAME_VERSION = 'dev';  // replaced with the commit by the deploy
 function drawTitle() {
   drawMenuBackdrop();
   sx.drawImage(view, 0, 0, screen.width, screen.height);
@@ -2117,6 +2117,11 @@ function drawTitle() {
   font(4.4 * S, '');
   sx.fillStyle = '#e8e4d8';
   sx.fillText(byInput('← →  gå   ·   mellomrom / ↑  hopp   ·   Esc  pause   ·   M  lyd av/på   ·   T  toppliste', 'Venstre tommel styrer  ·  høyre tommel hopper (A)  ·  🏆 toppliste'), screen.width / 2, 170 * S);
+  font(3.2 * S, '');
+  sx.fillStyle = 'rgba(232,228,216,0.5)';
+  sx.textAlign = 'right';
+  sx.fillText(GAME_VERSION, screen.width - 3 * S, screen.height - 3 * S);
+  sx.textAlign = 'center';
   if (isTouch() && iosBrowser()) {
     font(4.4 * S, 'italic', 'Georgia, serif');
     sx.fillStyle = '#ffe9a0';
@@ -2166,6 +2171,7 @@ function render() {
   if (game.state === 'title') return drawTitle();
   if (game.state === 'select') return drawSelect();
   if (game.state === 'boards') return drawBoards();
+  if (game.state === 'name') return drawNameScreen();
   if (game.state === 'map') {
     drawMapScreen();
     sx.drawImage(view, 0, 0, screen.width, screen.height);

@@ -35,6 +35,7 @@ All chapters, maps and special spots are linked from `game/debug/`. Handy URLs w
 
 ## High scores
 
+A new game asks for your name (prefilled with the last one; «Hopp over» plays without saving).
 Each chapter ends with a score screen and a top list; a full run from the title screen also
 lands on a whole-game list. 🏆 on the title screen (T on a keyboard) shows all lists. Points:
 1000 for finishing, up to 1000 for speed against the chapter's par time (`PAR` in
