@@ -307,7 +307,7 @@ function drawMapText() {
   sx.textAlign = 'center';
   font(4.6 * S, 'bold');
   sx.fillStyle = Math.floor(game.t / 30) % 2 ? '#3a2a1a' : '#7a5a3a';
-  const hint = mv.done ? 'Trykk Enter for å fortsette' : '';
+  const hint = mv.done ? byInput('Trykk Enter for å fortsette', 'Trykk på skjermen for å fortsette') : '';
   if (cfg.view === 'region') sx.fillText(hint, panelX + panelW / 2, (VH - 26) * S);
   else {
     sx.lineWidth = Math.max(2, S * 0.9);

@@ -107,7 +107,7 @@ MODES.frogger = {
       sx.globalAlpha = Math.min(1, (360 - L.t) / 60);
       sx.lineWidth = Math.max(2, S * 0.8);
       sx.strokeStyle = 'rgba(20,22,30,0.85)';
-      const hint = '↑ ↓ ← →  ett hopp per trykk';
+      const hint = byInput('↑ ↓ ← →  ett hopp per trykk', 'Styrekorset: ett hopp per trykk');
       sx.strokeText(hint, screen.width / 2, screen.height - 8 * S);
       sx.fillStyle = '#ffe14a';
       sx.fillText(hint, screen.width / 2, screen.height - 8 * S);

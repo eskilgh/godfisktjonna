@@ -12,11 +12,31 @@ view.height = VH;
 const g = view.getContext('2d');
 let S = 3;
 
+// Touch screens (body.touch) get on-screen controls and touch wording in prompts.
+function isTouch() { return !!(document.body && document.body.classList.contains('touch')); }
+const byInput = (keyText, touchText) => isTouch() ? touchText : keyText;
+
+// Size of the touch D-pad in css px; touch.js draws it, resize() makes room for it.
+// touchOverlap: how far (screen px) the pads reach into the picture, set by touch.js.
+let touchOverlap = 0;
+const touchPadSize = () => Math.round(Math.max(88, Math.min(140, innerHeight * 0.28)));
+function safeInsets() {
+  const cs = getComputedStyle(document.documentElement), px = v => parseFloat(cs.getPropertyValue(v)) || 0;
+  return { l: px('--sal'), r: px('--sar'), t: px('--sat'), b: px('--sab') };
+}
+
 function resize() {
-  const fit = Math.min(innerWidth / VW, innerHeight / VH);
-  // Whole-number scaling keeps pixels crisp on desktop; on phones fill the screen instead.
-  const touch = !!(document.body && document.body.classList.contains('touch'));
-  S = touch || fit < 1 ? fit : Math.floor(fit);
+  let fit = Math.min(innerWidth / VW, innerHeight / VH);
+  if (isTouch()) {
+    // Shrink the picture so the pads fit in black gutters on either side, but never
+    // below 85% of the screen height; on 16:9 phones the pads overlap a little instead.
+    const ins = safeInsets(), gutter = Math.max(ins.l, ins.r) + touchPadSize() + 18;
+    fit = Math.min(fit, Math.max((innerWidth - 2 * gutter) / VW, 0.85 * innerHeight / VH));
+    S = fit;
+  } else {
+    // Whole-number scaling keeps pixels crisp on desktop.
+    S = fit < 1 ? fit : Math.floor(fit);
+  }
   screen.width = Math.round(VW * S);
   screen.height = Math.round(VH * S);
 }
@@ -31,27 +51,42 @@ const KEYMAP = {
   ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'down', KeyS: 'down',
   Enter: 'ok', Escape: 'esc', KeyM: 'mute',
 };
+// Every input source (keyboard, touch D-pad, touch A) holds its own keys and
+// `keys` is their union, so one source letting go never cancels a key another
+// source still holds. Returns the keys that just went down.
+const held = { kb: {} };
+function setHeld(src, state) {
+  held[src] = state;
+  const names = new Set(Object.keys(keys));
+  for (const s in held) for (const k in held[s]) names.add(k);
+  const down = [];
+  for (const k of names) {
+    const on = Object.values(held).some(s => s[k]);
+    if (on && !keys[k]) down.push(k);
+    keys[k] = on;
+  }
+  return down;
+}
+const kbDown = new Set();
+function kbSync() {
+  const st = {};
+  for (const c of kbDown) st[KEYMAP[c]] = true;
+  setHeld('kb', st);
+}
 addEventListener('keydown', e => {
   const k = KEYMAP[e.code];
   if (!k) return;
   e.preventDefault();
   if (!e.repeat) pressed.add(k);
-  keys[k] = true;
+  kbDown.add(e.code);
+  kbSync();
   audioInit();
 });
 addEventListener('keyup', e => {
-  const k = KEYMAP[e.code];
-  if (k) keys[k] = false;
+  if (kbDown.delete(e.code)) kbSync();
 });
-for (const btn of document.querySelectorAll('[data-k]')) {
-  const k = btn.dataset.k;
-  const on = e => { e.preventDefault(); keys[k] = true; pressed.add(k); audioInit(); };
-  const off = e => { e.preventDefault(); keys[k] = false; };
-  btn.addEventListener('pointerdown', on);
-  btn.addEventListener('pointerup', off);
-  btn.addEventListener('pointerleave', off);
-  btn.addEventListener('pointercancel', off);
-}
+// A notification or app switch can swallow the key-up; don't keep walking.
+addEventListener('blur', () => { kbDown.clear(); kbSync(); });
 let tap = null;
 screen.addEventListener('pointerdown', e => {
   const r = screen.getBoundingClientRect();
@@ -1146,6 +1181,7 @@ function step() {
       break;
     case 'pause':
       if (pressed.has('esc')) setState('title');
+      else if (tap && isTouch()) pauseTap(tap);
       else if (okPressed()) setState('play');
       break;
     case 'outro':
@@ -1890,9 +1926,11 @@ function drawCaption() {
   const c = L.caption;
   const fs = Math.max(12, 5.4 * S);
   font(fs, 'italic', 'Georgia, serif');
-  const lines = wrap(c.text, 250 * S);
+  // Narrower when the touch pads overlap the bottom corners (16:9 phones).
+  const w = Math.min(270 * S, screen.width - 2 * touchOverlap);
+  const lines = wrap(c.text, w - 20 * S);
   const lh = fs * 1.3, h = lines.length * lh + fs;
-  const w = 270 * S, x = (screen.width - w) / 2, y = screen.height - h - 8 * S;
+  const x = (screen.width - w) / 2, y = screen.height - h - 8 * S;
   sx.globalAlpha = Math.min(1, c.t / 30, (c.max - c.t) / 15);
   sx.fillStyle = 'rgba(20,22,30,0.82)';
   sx.beginPath(); sx.roundRect(x, y, w, h, 6 * S / 3); sx.fill();
@@ -1971,9 +2009,8 @@ function drawCrawl(card, footer) {
   font(4.4 * S, 'bold');
   const done = game.crawlScroll >= game.crawlMax;
   sx.fillStyle = done ? (Math.floor(game.t / 30) % 2 ? '#f3ead2' : '#c8bfa6') : 'rgba(200,191,166,0.7)';
-  const touch = document.body && document.body.classList.contains('touch');
-  const skip = touch ? 'Hold A for å spole · trykk på skjermen for å hoppe over' : 'Hold ▲ / mellomrom for å spole · Enter for å hoppe over';
-  sx.fillText(done ? (touch ? 'Trykk på skjermen for å fortsette' : footer || 'Trykk Enter') : skip, screen.width / 2, screen.height - 6 * S);
+  const skip = byInput('Hold ▲ / mellomrom for å spole · Enter for å hoppe over', 'Hold A for å spole · trykk på skjermen for å hoppe over');
+  sx.fillText(done ? byInput(footer || 'Trykk Enter', 'Trykk A eller på skjermen for å fortsette') : skip, screen.width / 2, screen.height - 6 * S);
   sx.textAlign = 'left';
 }
 
@@ -2005,7 +2042,7 @@ function drawCard(card, footer, still) {
   sx.textAlign = 'center';
   font(4.6 * S, 'bold');
   sx.fillStyle = Math.floor(game.t / 30) % 2 ? '#f3ead2' : '#c8bfa6';
-  sx.fillText(footer || 'Trykk Enter / mellomrom', screen.width / 2, Math.min(screen.height - 4 * S, y + h + 9 * S));
+  sx.fillText(footer || byInput('Trykk Enter / mellomrom', 'Trykk A'), screen.width / 2, Math.min(screen.height - 4 * S, y + h + 9 * S));
   sx.textAlign = 'left';
 }
 
@@ -2060,10 +2097,15 @@ function drawTitle() {
   sx.fillText('Et spill etter fortellingen «Barndommens sommerparadis» av Ingjald', screen.width / 2, 88 * S);
   font(6 * S, 'bold');
   sx.fillStyle = Math.floor(game.t / 30) % 2 ? '#ffffff' : '#ffe14a';
-  sx.fillText('Trykk Enter for å starte', screen.width / 2, 130 * S);
+  sx.fillText(byInput('Trykk Enter for å starte', 'Trykk på skjermen for å starte'), screen.width / 2, 130 * S);
   font(4.4 * S, '');
   sx.fillStyle = '#e8e4d8';
-  sx.fillText('← →  gå   ·   mellomrom / ↑  hopp   ·   Esc  pause   ·   M  lyd av/på', screen.width / 2, 170 * S);
+  sx.fillText(byInput('← →  gå   ·   mellomrom / ↑  hopp   ·   Esc  pause   ·   M  lyd av/på', 'Venstre tommel styrer  ·  høyre tommel hopper (A)  ·  ❚❚ pause'), screen.width / 2, 170 * S);
+  if (isTouch() && iosBrowser()) {
+    font(4.4 * S, 'italic', 'Georgia, serif');
+    sx.fillStyle = '#ffe9a0';
+    sx.fillText('Tips: trykk Del-knappen og «Legg til på Hjem-skjerm» for å spille i fullskjerm', screen.width / 2, 150 * S);
+  }
   sx.textAlign = 'left';
 }
 
@@ -2099,7 +2141,7 @@ function drawSelect() {
   });
   font(5 * S, 'bold');
   sx.fillStyle = Math.floor(game.t / 30) % 2 ? '#ffffff' : '#ffe14a';
-  sx.fillText('← →  velg   ·   Enter  start', screen.width / 2, 174 * S);
+  sx.fillText(byInput('← →  velg   ·   Enter  start', 'Trykk på en figur for å velge  ·  trykk igjen eller A for å starte'), screen.width / 2, 174 * S);
   sx.textAlign = 'left';
 }
 
@@ -2115,7 +2157,7 @@ function render() {
   if (game.state === 'end') {
     drawMenuBackdrop();
     sx.drawImage(view, 0, 0, screen.width, screen.height);
-    return drawCard(game.card, 'Trykk Enter for å gå til tittelskjermen');
+    return drawCard(game.card, byInput('Trykk Enter for å gå til tittelskjermen', 'Trykk A for å gå til tittelskjermen'));
   }
   if (L.mode) MODES[L.mode].draw(); else drawLevel();
   let shx = 0, shy = 0;
@@ -2134,9 +2176,66 @@ function render() {
     sx.fillStyle = `rgba(0,0,0,${1 - Math.abs(15 - L.fade.t) / 15})`;
     sx.fillRect(0, 0, screen.width, screen.height);
   }
-  if (game.state === 'intro') drawCard(game.card, 'Trykk Enter / mellomrom for å spille');
+  if (game.state === 'intro') drawCard(game.card, byInput('Trykk Enter / mellomrom for å spille', 'Trykk A for å spille'));
   if (game.state === 'outro') drawCard(game.card);
   if (game.state === 'pause') {
-    drawCard({ title: 'Pause', paras: ['Enter: fortsett   ·   Esc: tilbake til tittelskjermen'] }, ' ', true);
+    if (isTouch()) drawPauseMenu();
+    else drawCard({ title: 'Pause', paras: ['Enter: fortsett   ·   Esc: tilbake til tittelskjermen'] }, ' ', true);
   }
+}
+
+// ---------- touch pause menu ----------
+// No Esc or M on a phone, so the pause card gets real buttons; taps are matched
+// against the rectangles drawn last frame (in 0..1 screen coordinates).
+// Opened from the home screen (manifest.webmanifest): no browser bars to hide.
+const standalone = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
+// iPhone Safari has no fullscreen for pages; adding to the home screen is the way.
+const iosBrowser = () => /iPhone|iPod/.test(navigator.userAgent) && !standalone();
+function canFullscreen() { const el = document.documentElement; return !!(el.requestFullscreen || el.webkitRequestFullscreen); }
+function isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function toggleFullscreen() {
+  if (isFullscreen()) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  const o = window.screen.orientation; // `screen` is our canvas
+  Promise.resolve(req.call(el)).then(() => o && o.lock && o.lock('landscape')).catch(() => {});
+}
+function pauseButtons() {
+  const b = [
+    { text: 'Fortsett', act: () => setState('play'), main: true },
+    { text: muted ? 'Lyd: av' : 'Lyd: på', act: () => { muted = !muted; music.apply(); } },
+  ];
+  if (canFullscreen()) b.push({ text: isFullscreen() ? 'Avslutt fullskjerm' : 'Fullskjerm', act: toggleFullscreen });
+  b.push({ text: 'Til tittelskjermen', act: () => setState('title') });
+  return b;
+}
+function pauseTap(t) {
+  const hit = (game.pauseRects || []).find(r => t.x >= r.x && t.x <= r.x + r.w && t.y >= r.y && t.y <= r.y + r.h);
+  if (hit) hit.act();
+}
+function drawPauseMenu() {
+  sx.fillStyle = 'rgba(14,17,26,0.72)';
+  sx.fillRect(0, 0, screen.width, screen.height);
+  const btns = pauseButtons();
+  const bw = 100 * S, bh = 22 * S, gap = 6 * S, cols = 2, rows = Math.ceil(btns.length / cols);
+  const w = bw * cols + gap * (cols + 1) + 8 * S, h = 30 * S + rows * (bh + gap) + 4 * S;
+  const x = (screen.width - w) / 2, y = (screen.height - h) / 2;
+  sx.fillStyle = '#f3ead2';
+  sx.strokeStyle = '#7a5a3a';
+  sx.lineWidth = S;
+  sx.beginPath(); sx.roundRect(x, y, w, h, 4 * S); sx.fill(); sx.stroke();
+  sx.textAlign = 'center';
+  font(10 * S, 'bold', 'Georgia, serif');
+  sx.fillStyle = '#3a2a1a';
+  sx.fillText('Pause', screen.width / 2, y + 18 * S);
+  game.pauseRects = btns.map((b, i) => {
+    const bx = x + 4 * S + gap + (i % cols) * (bw + gap), by = y + 28 * S + Math.floor(i / cols) * (bh + gap);
+    sx.fillStyle = b.main ? '#c8323c' : '#e2d6b8';
+    sx.strokeStyle = b.main ? '#7a1a20' : '#a88a64';
+    sx.beginPath(); sx.roundRect(bx, by, bw, bh, 3 * S); sx.fill(); sx.stroke();
+    font(7 * S, 'bold');
+    sx.fillStyle = b.main ? '#fff6dc' : '#3a2a1a';
+    sx.fillText(b.text, bx + bw / 2, by + bh / 2 + 2.5 * S);
+    return { x: bx / screen.width, y: by / screen.height, w: bw / screen.width, h: bh / screen.height, act: b.act };
+  });
+  sx.textAlign = 'left';
 }

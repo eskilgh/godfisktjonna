@@ -20,7 +20,14 @@ Then open http://127.0.0.1:8765/game/index.html. The server disables caching, so
 reload always picks up changes.
 
 Controls: ← → move, Space / ↑ jump (and act), ↓ enter doors, Esc pause, M sound on/off.
-On touch devices (held sideways), an NES-style four-way D-pad and an A button appear.
+On touch devices (held sideways), an NES-style D-pad and an A button appear in the gutters
+beside the picture. While playing, the whole left/right edge of the screen works as pad and
+button, the A label says what A does right now (HOPP, KAST, SVEIV, NAPP!), and ▼ lights up
+at doors. ❚❚ opens a pause menu with sound, fullscreen and back-to-title. Using a keyboard
+hides the touch controls again; `?touch` forces them on.
+On phones the first tap goes fullscreen where the browser allows it (Android). Added to the
+home screen (`game/manifest.webmanifest`), the game opens fullscreen in landscape with no
+browser bars, which is the only way on iPhone; the title screen there says how.
 
 All chapters, maps and special spots are linked from `game/debug/`. Handy URLs while developing: `?level=N&play` (jump into chapter N), `?map=N` (chapter map),
 `&char=syttitall|bestefar` (pick Ingjald), `&crawl` (scrolling-text interludes, draft),

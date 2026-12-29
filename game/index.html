@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Godfisktjønna">
 <meta name="theme-color" content="#0e111a">
+<!-- Added to the home screen, the game opens without any browser bars. -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
 <title>Godfisktjønna</title>
 <style>
   html, body { margin: 0; height: 100%; background: #0e111a; overflow: hidden; }
@@ -14,56 +20,77 @@
 
   /* Touch controls in the style of a translucent NES pad, for a phone held
      sideways: a four-way D-pad under the left thumb, one A button under the right.
-     Pause / sound / fullscreen sit in the black side margin.
-     Shown on touch screens (or with ?touch). */
-  #touch { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+     On touch screens the game shrinks a little so the pads sit in black gutters
+     beside it (touch.js places them; game.js sizes the canvas). While playing,
+     the whole left and right edge of the screen work as pad and button, not just
+     the drawn ones. Shown on touch screens (or with ?touch). */
+  :root { --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); }
+  #touch { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 2; --pad: 120px; --abtn: 72px; }
   body.touch #touch { display: block; }
-  :root { --pad: clamp(130px, 44vh, 230px); --abtn: clamp(72px, 24vh, 130px); }
+  .zone { position: absolute; top: 0; bottom: 0; width: 40%; touch-action: none; pointer-events: none; }
+  #zoneL { left: 0; }
+  #zoneR { right: 0; }
+  #touch.wide .zone { pointer-events: auto; }
 
-  /* D-pad: a black cross with a dimple in the middle; the pressed arm lights up. */
-  #pad {
-    position: absolute; pointer-events: auto; touch-action: none;
-    left: calc(env(safe-area-inset-left) + 3vh); bottom: calc(env(safe-area-inset-bottom) + 4vh);
-    width: var(--pad); height: var(--pad);
-  }
-  #pad .arm, #pad .hub { position: absolute; background: rgba(22, 22, 26, .62); box-sizing: border-box; }
+  /* D-pad: a black cross with a dimple in the middle; the pressed arm lights up,
+     arms that do nothing right now are dimmed, and a useful one (▼ at a door) glows. */
+  #pad { position: absolute; width: var(--pad); height: var(--pad); pointer-events: auto; touch-action: none; transition: opacity .2s; }
+  #pad .arm, #pad .hub { position: absolute; background: rgba(22, 22, 26, .8); box-sizing: border-box; }
   #pad .arm {
-    border: 1.5px solid rgba(255,255,255,.2); box-shadow: inset 0 2px 0 rgba(255,255,255,.1), 0 3px 8px rgba(0,0,0,.35);
-    display: flex; align-items: center; justify-content: center; color: rgba(150,150,160,.85); font: bold calc(var(--pad) * .11) sans-serif;
+    border: 1.5px solid rgba(255,255,255,.22); box-shadow: inset 0 2px 0 rgba(255,255,255,.1), 0 3px 8px rgba(0,0,0,.35);
+    display: flex; align-items: center; justify-content: center; color: rgba(170,170,180,.9); font: bold calc(var(--pad) * .12) 'Trebuchet MS', sans-serif;
+    transition: color .15s, background .15s;
   }
   #pad .l, #pad .r { top: 33.5%; width: 34.5%; height: 33%; }
   #pad .u, #pad .d { left: 33.5%; width: 33%; height: 34.5%; }
-  #pad .l { left: 0; border-radius: 10% 0 0 10%; border-right: none; }
-  #pad .r { right: 0; border-radius: 0 10% 10% 0; border-left: none; }
-  #pad .u { top: 0; border-radius: 10% 10% 0 0; border-bottom: none; }
-  #pad .d { bottom: 0; border-radius: 0 0 10% 10%; border-top: none; }
+  #pad .l { left: 0; border-radius: 12% 0 0 12%; border-right: none; }
+  #pad .r { right: 0; border-radius: 0 12% 12% 0; border-left: none; }
+  #pad .u { top: 0; border-radius: 12% 12% 0 0; border-bottom: none; }
+  #pad .d { bottom: 0; border-radius: 0 0 12% 12%; border-top: none; }
   #pad .hub { left: 33.5%; top: 33.5%; width: 33%; height: 33%; }
   #pad .hub::after { content: ''; position: absolute; inset: 24%; border-radius: 50%; background: radial-gradient(circle at 50% 40%, rgba(0,0,0,.4), rgba(255,255,255,.07)); }
-  #pad .arm.on { background: rgba(90, 90, 100, .78); color: rgba(255,255,255,.95); }
+  #pad .arm.off { color: rgba(120,120,130,.35); }
+  #pad .arm.hint { color: #ffe14a; font-size: calc(var(--pad) * .1); animation: glow 1s ease-in-out infinite alternate; }
+  #pad .arm.on { background: rgba(110, 110, 122, .9); color: #fff; }
+  @keyframes glow { from { box-shadow: inset 0 0 0 rgba(255,225,74,0); } to { box-shadow: inset 0 0 calc(var(--pad) * .1) rgba(255,225,74,.55); } }
 
-  /* The A button: round and red on a grey plate, like the NES pad. */
+  /* The A button: round and red on a grey plate, like the NES pad. Its label
+     says what it does right now (HOPP, KAST, SVEIV, ...). */
   #plate {
-    position: absolute; right: calc(env(safe-area-inset-right) + 4vh); bottom: calc(env(safe-area-inset-bottom) + 6vh);
-    padding: calc(var(--abtn) * .14); border-radius: calc(var(--abtn) * .22);
-    background: rgba(40, 40, 46, .38); display: flex; flex-direction: column; align-items: center; gap: calc(var(--abtn) * .05); pointer-events: none;
+    position: absolute; padding: calc(var(--abtn) * .14); border-radius: calc(var(--abtn) * .26); transform: translate(-50%, -50%);
+    background: rgba(40, 40, 46, .5); pointer-events: none; transition: opacity .2s;
   }
   #btnA {
-    width: var(--abtn); height: var(--abtn); border-radius: 50%; padding: 0; box-sizing: border-box; pointer-events: auto; touch-action: none;
-    background: radial-gradient(circle at 45% 38%, rgba(240, 70, 70, .75), rgba(190, 20, 30, .65));
-    border: 2px solid rgba(20,20,24,.55); box-shadow: inset 0 -5px 0 rgba(0,0,0,.2), 0 4px 10px rgba(0,0,0,.4);
-    color: rgba(255,255,255,.85); font: bold calc(var(--abtn) * .38) 'Trebuchet MS', sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,.5);
+    display: block; width: var(--abtn); height: var(--abtn); border-radius: 50%; padding: 0; box-sizing: border-box; pointer-events: auto; touch-action: none;
+    background: radial-gradient(circle at 45% 38%, rgba(240, 70, 70, .95), rgba(180, 20, 30, .9));
+    border: 2px solid rgba(20,20,24,.6); box-shadow: inset 0 -5px 0 rgba(0,0,0,.2), 0 4px 10px rgba(0,0,0,.4);
+    color: rgba(255,255,255,.9); font: bold calc(var(--abtn) * .4) 'Trebuchet MS', sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,.5);
+    transition: transform .06s;
   }
-  #btnA.down { filter: brightness(1.3); box-shadow: inset 0 4px 8px rgba(0,0,0,.35); }
-  #plate span { font: bold clamp(9px, 2.8vh, 13px) 'Trebuchet MS', sans-serif; letter-spacing: .06em; color: rgba(255,255,255,.6); text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+  #btnA.down { filter: brightness(1.3); transform: scale(.94); box-shadow: inset 0 4px 8px rgba(0,0,0,.35); }
+  #plate.idle #btnA { filter: saturate(.25) brightness(.7); }
+  #plate.alert #btnA { animation: alert .35s ease-in-out infinite alternate; }
+  @keyframes alert { from { box-shadow: 0 0 0 0 rgba(255,225,74,.9); } to { box-shadow: 0 0 0 calc(var(--abtn) * .14) rgba(255,225,74,0); } }
+  .label {
+    position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 6px; white-space: nowrap; pointer-events: none;
+    font: bold 13px 'Trebuchet MS', sans-serif; letter-spacing: .08em; color: rgba(255,255,255,.78); text-shadow: 0 1px 2px #000, 0 0 4px #000;
+  }
+  #plate.alert .label { color: #ffe14a; }
+  #pad .label { margin-top: 4px; }
+  /* Where a pad overlaps the picture (16:9 phones) it is see-through until touched. */
+  #pad.over, #plate.over { opacity: .55; }
+  #pad.over.active, #plate.over.active { opacity: .95; }
 
-  /* Small system buttons in the black margin at the top right. */
-  #sys { position: absolute; top: calc(env(safe-area-inset-top) + 2vh); right: calc(env(safe-area-inset-right) + 1.5vh); display: flex; flex-direction: column; gap: 1.5vh; pointer-events: none; }
+  /* System buttons in the top right corner: pause while playing, sound and
+     fullscreen on the title screen (and in the pause menu). */
+  #sys { position: absolute; display: flex; flex-direction: column; gap: 10px; pointer-events: none; transform: translateX(-50%); }
   #sys button {
-    pointer-events: auto; touch-action: none; width: clamp(34px, 10vh, 48px); height: clamp(34px, 10vh, 48px); padding: 0;
-    border-radius: 22%; border: 1.5px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08);
-    color: rgba(255,255,255,.75); font: clamp(14px, 4.5vh, 22px) sans-serif; display: flex; align-items: center; justify-content: center;
+    display: none; pointer-events: auto; touch-action: none; width: 42px; height: 42px; padding: 0;
+    border-radius: 22%; border: 1.5px solid rgba(255,255,255,.3); background: rgba(20,22,30,.55);
+    color: rgba(255,255,255,.85); font: 19px sans-serif; align-items: center; justify-content: center;
   }
-  #sys button.down { background: rgba(255,255,255,.25); }
+  #sys button.show { display: flex; }
+  #sys button.down { background: rgba(255,255,255,.3); }
 
   #rotate {
     display: none; position: fixed; inset: 0; z-index: 3; background: #0e111a; color: #f3ead2;
@@ -77,8 +104,12 @@
 <body>
 <canvas id="screen"></canvas>
 <div id="touch">
-  <div id="pad"><div class="arm l">◀</div><div class="arm r">▶</div><div class="arm u">▲</div><div class="arm d">▼</div><div class="hub"></div></div>
-  <div id="plate"><button id="btnA" aria-label="A: hopp / handling">A</button><span>HOPP</span></div>
+  <div class="zone" id="zoneL">
+    <div id="pad"><div class="arm l">◀</div><div class="arm r">▶</div><div class="arm u">▲</div><div class="arm d">▼</div><div class="hub"></div><div class="label"></div></div>
+  </div>
+  <div class="zone" id="zoneR">
+    <div id="plate"><button id="btnA" aria-label="A">A</button><div class="label">HOPP</div></div>
+  </div>
   <div id="sys">
     <button id="btnPause" aria-label="Pause">❚❚</button>
     <button id="btnMute" aria-label="Lyd av/på">♪</button>

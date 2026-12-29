@@ -603,12 +603,13 @@ function fishDrawText() {
       sx.fillText(warn, x + w + 4 * S, y + h - S * 0.5);
     }
   }
+  const up = byInput('▲', 'A');
   const hints = {
-    ready: 'Hold ▲ / mellomrom – slipp for å kaste',
+    ready: byInput('Hold ▲ / mellomrom – slipp for å kaste', 'Hold A – slipp for å kaste'),
     charge: 'Slipp for å kaste!',
-    water: 'Hold ▲ for å sveive inn sluken  ·  slipp for å la den synke  ·  ▼ synk fortere',
-    bite: 'NÅ! Trykk ▲!',
-    fight: 'Hold ▲ for å sveive  ·  slipp når fisken drar',
+    water: `Hold ${up} for å sveive inn sluken  ·  slipp for å la den synke  ·  ▼ synk fortere`,
+    bite: `NÅ! Trykk ${up}!`,
+    fight: `Hold ${up} for å sveive  ·  slipp når fisken drar`,
   };
   const hint = hints[F.state];
   if (hint) {
