@@ -590,7 +590,7 @@ const LEVELS = [
       'Jeg kom meg opp til toppen og kunne nyte utsikten til alle kanter. Den var storslagen; Rokjikjin ligger i et område uten andre fjell i umiddelbar nærhet.',
       'På to sider var det loddrette stup ned fra toppen.',
     ],
-    verse: VERSE.fjell,
+    verse: VERSE.slutt,
     winSay: '«Rokjikjin itj å gløm!»',
     winCaption: 'Jeg ble frista til å velte ned en svær stein. Den pløyde ei svart fure gjennom tyrihjelmkrattet inntil den stansa mot en bjørklegg.',
     rocks: { from: 16, to: 51, every: [120, 190] },
