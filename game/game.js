@@ -1729,6 +1729,7 @@ function drawLevel() {
       if (e.skis) drawSkiPoles(e, cx, cy, 'back');
       drawSprite(SPR.npcs[e.id].idle, e.x - 2 - cx, e.y - 2 - cy, e.face < 0);
       if (e.skis) { drawSkis(e, cx, cy); drawSkiPoles(e, cx, cy, 'front'); }
+      if (e.rifle) drawRifle(e, cx, cy);
     }
     if (e.type === 'enemy') {
       const frames = SPR.enemies[e.kind];
@@ -1886,6 +1887,28 @@ function renderBubble(b, part) {
 function drawBubble(text, cx, topY) { drawBubbles([{ text, cx, topY }]); }
 
 // Bubbles for every speaking entity in the current level.
+// A hunting rifle held across the body (Morten in chapter 1): the stock under
+// the back hand, the forestock resting in the front hand, the barrel pointing
+// forward and a little up. Pixel coordinates are in the 16x24 sprite, facing right.
+function drawRifle(e, cx, cy) {
+  const flip = e.face < 0, ox = Math.round(e.x - 2 - cx), oy = Math.round(e.y - 2 - cy);
+  const px = (x, y, w, h, c) => R(flip ? ox + 15 - x - w + 1 : ox + x, oy + y, w, h, c);
+  const wood = '#8a5a2b', dark = '#5e3a1a', steel = '#33343c', shine = '#7c7f8c';
+  px(0, 20, 1, 2, dark);           // butt plate
+  px(1, 20, 5, 2, wood);           // stock
+  px(1, 21, 4, 1, dark);
+  px(6, 19, 2, 2, wood);           // wrist, rising to the action
+  px(8, 19, 3, 1, steel);          // receiver
+  px(9, 20, 1, 1, steel);          // trigger guard
+  px(9, 18, 1, 1, steel);          // bolt handle
+  px(11, 18, 3, 1, wood);          // forestock in the front hand
+  px(11, 17, 3, 1, steel);         // barrel
+  px(14, 16, 4, 1, steel);
+  px(18, 15, 3, 1, steel);
+  px(15, 16, 2, 1, shine);
+  px(20, 14, 1, 1, steel);         // front sight
+}
+
 function drawEntityBubbles(ents, cx, cy) {
   const onScreen = e => { const x = (e.x + e.w / 2 - cx) * S; return x > -8 * S && x < screen.width + 8 * S; };
   drawBubbles(ents.filter(e => e && e.bubble && onScreen(e)).map(e => ({
@@ -1989,6 +2012,7 @@ function drawHUD() {
   sx.fillStyle = '#ffffff';
   sx.fillText(`${game.levelIndex + 1}. ${L.def.title}`, screen.width - 5 * S, 12 * S);
   sx.textAlign = 'left';
+  drawLiveScore(21 * S);
 }
 
 // ---------- cards & menus ----------

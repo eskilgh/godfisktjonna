@@ -37,9 +37,10 @@ All chapters, maps and special spots are linked from `game/debug/`. Handy URLs w
 
 A new game asks for your name (prefilled with the last one; «Hopp over» plays without saving).
 Each chapter ends with a score screen and a top list; a full run from the title screen also
-lands on a whole-game list. 🏆 on the title screen (T on a keyboard) shows all lists. Points:
-1000 for finishing, up to 1000 for speed against the chapter's par time (`PAR` in
-`game/scores.js`), 500 minus 100 per lost heart, and extras beyond what the chapter requires.
+lands on a whole-game list. 🏆 on the title screen (T on a keyboard) shows all lists. While
+playing, the HUD shows the running score: 100 per item the chapter needs, 150 per extra one
+(fish by weight), minus 100 per lost heart (at most 500). Winning the chapter adds 1000 and up
+to 1000 for speed against its par time (`PAR` in `game/scores.js`).
 
 Scores are shared through Firestore in the Firebase project `godfisktjonna`
 (`game/scores-config.js`). `firestore.rules` lets anyone read the lists and add a valid score,

@@ -279,7 +279,7 @@ const LEVELS = [
       b.ground(129, 150, 9);
       b.decor('sign', 131, 9, { label: 'NAMSVATNET' });
       b.decor('birch', 145, 9);
-      b.npc(134, 9, 'morten', ['«Det gjaldt å sikte etter det svarte øyet med et rødt øyenbryn over.»', '«Ei ulv på 400 meters hold!»']);
+      b.npc(134, 9, 'morten', ['«Det gjaldt å sikte etter det svarte øyet med et rødt øyenbryn over.»', '«Ei ulv på 400 meters hold!»'], { rifle: true });
       b.goal('farm', 137, 9);
       return b.done();
     },

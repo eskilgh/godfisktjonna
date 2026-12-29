@@ -3,33 +3,54 @@
 // through Firestore (REST, no SDK). Without a config in scores-config.js, or with
 // debug URL parameters, scores stay on this device only.
 //
-// Points per chapter (see chapterScore):
-//   1000 for finishing
+// Points per chapter. While playing (liveScore, shown in the HUD):
+//   + 100 for every item the chapter needs, 150 for every extra one
+//     (fish by weight: 100 per kilo needed, 500 per extra kilo)
+//   - 100 per lost heart, at most 500
+// and when the chapter is won (chapterScore):
+//   + 1000 for finishing
 //   + up to 1000 for speed: 667 at the chapter's par time, 1000 at 1.5x faster
-//   + 500 for no hits, minus 100 per lost heart
-//   + extras beyond what the chapter requires (150 each, 500 per extra kilo of fish)
-// Firestore layout: boards/{k1..k9|total}/scores/{id}, rules in firestore.rules.
+// Firestore layout: boards/{k1..k9|total}/scores/{id}, rules in firestore.rules
+// (the stored `extra` field holds the item points).
 
-const SCORE = { base: 1000, speed: 1000, care: 500, perHit: 100, extra: { vekt: 0.5 }, extraDefault: 150 };
+const SCORE = {
+  base: 1000, speed: 1000, perHit: 100, maxHits: 500,
+  item: 100, extra: 150, perUnit: { vekt: [0.1, 0.5] },   // [needed, extra] points per unit
+};
 const PAR = { reisa: 60, namsvatnet: 60, godfisktjonna: 90, donkraften: 75, otervind: 90, gammekveld: 75, rokjikjin: 45, renselskaret: 90, vinter: 90 };
-const EXTRA_NAMES = { ris: ['risbunt', 'risbunter'], rype: ['rype', 'ryper'], molte: ['molte', 'molter'], vekt: ['gram fisk', 'gram fisk'], fisk: ['fisk', 'fisker'] };
+const ITEM_WORDS = { tekake: ['tekake', 'tekaker'], geitost: ['geitost', 'geitoster'], donkraft: ['donkraft', 'donkrafter'], fisk: ['fisk', 'fisk'], ris: ['risbunt', 'risbunter'], molte: ['molte', 'molter'], storfisk: ['storørret', 'storørreter'], rype: ['rype', 'ryper'] };
+
+// Points for what has been collected so far, and the hit penalty.
+function itemPoints(lv) {
+  const req = lv.def.req || {};
+  let pts = 0;
+  for (const [k, n] of Object.entries(lv.counts || {})) {
+    const need = Math.min(n, req[k] || 0), extra = n - need;
+    const [a, b] = SCORE.perUnit[k] || [SCORE.item, SCORE.extra];
+    pts += need * a + extra * b;
+  }
+  return Math.round(pts);
+}
+const hitPenalty = lv => Math.min(SCORE.maxHits, SCORE.perHit * (lv.hits || 0));
+const liveScore = lv => itemPoints(lv) - hitPenalty(lv);
+// «2 tekaker, 1 geitost» / «3,2 kg fisk» for the score screen.
+function itemWords(lv) {
+  return Object.entries(lv.counts || {}).filter(([, n]) => n > 0).map(([k, n]) => {
+    if (k === 'vekt') return `${ITEM_INFO.vekt.fmt(n)} kg fisk`;
+    const [one, many] = ITEM_WORDS[k] || [k, k];
+    return `${n} ${n === 1 ? one : many}`;
+  }).join(', ');
+}
 
 function chapterScore(lv, def) {
   const secs = Math.max(1, (lv.clock || 0) / 60);
   const par = PAR[def.id] || 90;
   const speed = Math.round(SCORE.speed * Math.min(1.5, par / secs) / 1.5);
-  const hits = lv.hits || 0;
-  const care = Math.max(0, SCORE.care - SCORE.perHit * hits);
-  let extra = 0;
-  const extras = [];
-  for (const k in def.req || {}) {
-    const n = Math.max(0, ((lv.counts || {})[k] || 0) - def.req[k]);
-    if (!n) continue;
-    extra += n * (SCORE.extra[k] || SCORE.extraDefault);
-    extras.push({ k, n });
-  }
-  extra = Math.round(extra);
-  return { board: 'k' + (LEVELS.indexOf(def) + 1), secs, par, speed, hits, care, extra, extras, points: SCORE.base + speed + care + extra };
+  const hits = lv.hits || 0, penalty = hitPenalty(lv), items = itemPoints(lv);
+  return {
+    board: 'k' + (LEVELS.indexOf(def) + 1), secs, par, speed, hits, penalty, items, itemText: itemWords(lv),
+    extra: items, points: Math.max(0, SCORE.base + speed + items - penalty),
+  };
 }
 
 const scores = (() => {
@@ -243,6 +264,41 @@ function boardsStep() {
 
 // ---------- drawing ----------
 const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// Running score in the HUD, under the chapter title: pops «+150» when something
+// is picked up and «−100» on a hit, with the chapter clock against par below.
+function drawLiveScore(y) {
+  const pts = liveScore(L);
+  if (L.shownScore == null) L.shownScore = pts;
+  if (pts !== L.shownScore) { L.scorePop = { d: pts - L.shownScore, t: 50 }; L.shownScore = pts; }
+  const x = screen.width - 5 * S;
+  sx.textAlign = 'right';
+  const pop = L.scorePop && L.scorePop.t > 0 ? L.scorePop : null;
+  font(6 * S, 'bold');
+  const scale = pop && pop.t > 40 ? 1 + (pop.t - 40) * 0.02 : 1;
+  font(6 * S * scale, 'bold');
+  sx.fillStyle = 'rgba(20,22,30,0.6)';
+  sx.fillText(`Poeng ${pts}`, x + S * 0.6, y + S * 0.6);
+  sx.fillStyle = pop ? (pop.d > 0 ? '#ffe14a' : '#ff8a70') : '#ffffff';
+  sx.fillText(`Poeng ${pts}`, x, y);
+  if (pop) {
+    const w = sx.measureText(`Poeng ${pts}`).width;
+    font(5 * S, 'bold');
+    sx.globalAlpha = Math.min(1, pop.t / 20);
+    sx.fillStyle = pop.d > 0 ? '#ffe14a' : '#ff8a70';
+    sx.fillText((pop.d > 0 ? '+' : '−') + Math.abs(pop.d), x - w - 3 * S, y - (50 - pop.t) * 0.12 * S);
+    sx.globalAlpha = 1;
+    pop.t--;
+  }
+  // The clock, so the speed bonus makes sense: white while under par.
+  const secs = (L.clock || 0) / 60, par = PAR[L.def.id] || 90;
+  font(3.8 * S, 'bold');
+  sx.fillStyle = 'rgba(20,22,30,0.6)';
+  sx.fillText(`${fmtTime(secs)} / ${fmtTime(par)}`, x + S * 0.5, y + 7 * S + S * 0.5);
+  sx.fillStyle = secs <= par ? 'rgba(255,255,255,0.85)' : 'rgba(255,200,170,0.85)';
+  sx.fillText(`${fmtTime(secs)} / ${fmtTime(par)}`, x, y + 7 * S);
+  sx.textAlign = 'left';
+}
 function scorePanel(x, y, w, h) {
   sx.fillStyle = '#f3ead2';
   sx.strokeStyle = '#7a5a3a';
@@ -331,12 +387,8 @@ function drawScore() {
   } else {
     line('Fullført', '', String(SCORE.base));
     line('Fart', `${fmtTime(r.secs)} (mål ${fmtTime(r.par)})`, '+' + r.speed);
-    line('Forsiktig', r.hits ? `${r.hits} ${r.hits === 1 ? 'skade' : 'skader'}` : 'ingen skader!', '+' + r.care);
-    const ex = r.extras.map(e => {
-      const [one, many] = EXTRA_NAMES[e.k] || [e.k, e.k];
-      return `${e.n} ${e.n === 1 ? one : many}`;
-    }).join(', ');
-    line('Ekstra', ex || '–', '+' + r.extra);
+    line('Samlet', r.itemText || '–', '+' + r.items);
+    line('Skader', r.hits ? `${r.hits} ${r.hits === 1 ? 'skade' : 'skader'}` : 'ingen!', r.penalty ? '−' + r.penalty : '0');
   }
   sx.fillStyle = '#7a5a3a';
   sx.fillRect(lx, ly - 5 * S, colW, S * 0.6);
