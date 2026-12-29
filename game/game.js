@@ -511,7 +511,7 @@ function loadLevel(i) {
   L.checkpoint = { x: L.player.x, y: L.player.y, area: 'main' };
   // Optional per-level hooks on the level def (see e.g. donkraft.js):
   // setup(L), onUpdate(L), onDraw(L, camX, camY) (world layer, before the player),
-  // drawPlayer(L, p, camX, camY), onDrawText(L).
+  // drawPlayer(L, p, camX, camY), onDrawText(L), speakers(L) (extra entities with bubbles).
   if (def.setup) def.setup(L);
   updateCamera(true);
 }
@@ -692,9 +692,10 @@ function loseHeart(p) {
   if (L) L.hits = (L.hits || 0) + 1;
 }
 
-function respawn(text) {
+// `hit`: false when the heart was already taken (hurt() on the last heart).
+function respawn(text, hit = true) {
   const p = L.player;
-  loseHeart(p);
+  if (hit) loseHeart(p);
   if (p.hearts <= 0) { p.hearts = 3; caption('Prøv igjen fra siste flagg!', 150); }
   if (L.checkpoint.area !== L.area) useArea(L.checkpoint.area);
   Object.assign(p, { x: L.checkpoint.x, y: L.checkpoint.y, vx: 0, vy: 0, inv: 60, ride: null });
@@ -706,7 +707,7 @@ function hurt(p, fromX) {
   if (p.inv > 0 || L.done) return;
   loseHeart(p);
   SFX.hurt();
-  if (p.hearts <= 0) { respawn(null); say(p, '«Uff…»', 80); return; }
+  if (p.hearts <= 0) { respawn(null, false); say(p, '«Uff…»', 80); return; }
   p.inv = 90;
   p.vx = p.x + p.w / 2 < fromX ? -2.6 : 2.6;
   p.vy = -3.2;
@@ -1246,7 +1247,8 @@ function step() {
       if (pressed.has('left')) game.sel = (game.sel + CHAR_KEYS.length - 1) % CHAR_KEYS.length;
       if (pressed.has('right')) game.sel = (game.sel + 1) % CHAR_KEYS.length;
       if (tap) {
-        const i = clamp(Math.floor(tap.x * 3), 0, 2);
+        const { x0, colW } = selectColumns();
+        const i = clamp(Math.floor((tap.x * screen.width - x0) / colW), 0, 2);
         if (i === game.sel) pressed.add('ok'); else game.sel = i;
       }
       if (game.stateT > 10 && (pressed.has('ok') || pressed.has('jump'))) {
@@ -2010,7 +2012,12 @@ function drawRifle(e, cx, cy) {
 }
 
 function drawEntityBubbles(ents, cx, cy) {
-  const onScreen = e => { const x = (e.x + e.w / 2 - cx) * S; return x > -8 * S && x < screen.width + 8 * S; };
+  // A speaker scrolled out of view (e.g. below the screen in the Frogger chapter)
+  // would leave its bubble pinned to the edge with nobody under it.
+  const onScreen = e => {
+    const x = (e.x + e.w / 2 - cx) * S;
+    return x > -8 * S && x < screen.width + 8 * S && e.y + e.h - cy > 0 && e.y - cy < VH;
+  };
   drawBubbles(ents.filter(e => e && e.bubble && onScreen(e)).map(e => ({
     text: e.bubble.text, cx: (e.x + e.w / 2 - cx) * S, topY: (e.y - 2 - cy) * S,
   })));
@@ -2054,7 +2061,8 @@ function drawLevelText() {
     sx.globalAlpha = 1;
   }
   drawGoalLabel();
-  drawEntityBubbles([...L.ents, L.player], cx, cy);
+  // One layout pass for every speaker, so no two bubbles overlap.
+  drawEntityBubbles([...L.ents, ...(L.def.speakers ? L.def.speakers(L) : []), L.player], cx, cy);
   drawHUD();
   if (L.def.onDrawText) L.def.onDrawText(L);
   if (L.caption) drawCaption();
@@ -2254,6 +2262,12 @@ function drawTitle() {
   sx.textAlign = 'left';
 }
 
+// The three character cards, kept clear of touch pads that overlap the picture.
+function selectColumns() {
+  const x0 = touchOverlap;
+  return { x0, colW: (screen.width - 2 * x0) / 3 };
+}
+
 function drawSelect() {
   drawMenuBackdrop();
   sx.drawImage(view, 0, 0, screen.width, screen.height);
@@ -2263,11 +2277,11 @@ function drawSelect() {
   font(10 * S, 'bold', 'Georgia, serif');
   sx.fillStyle = '#fff6dc';
   sx.fillText('Velg din Ingjald', screen.width / 2, 22 * S);
-  const colW = screen.width / 3;
+  const { x0, colW } = selectColumns();
   sx.imageSmoothingEnabled = false;
   CHAR_KEYS.forEach((k, i) => {
     const def = CHARACTERS[k], set = SPR.players[k].normal;
-    const cx = colW * i + colW / 2, sel = i === game.sel;
+    const cx = x0 + colW * i + colW / 2, sel = i === game.sel;
     const pw = colW * 0.86, px = cx - pw / 2, py = 32 * S, ph = 130 * S;
     sx.fillStyle = sel ? 'rgba(243,234,210,0.95)' : 'rgba(243,234,210,0.45)';
     sx.strokeStyle = sel ? '#ffe14a' : 'rgba(0,0,0,0)';
@@ -2281,6 +2295,8 @@ function drawSelect() {
     sx.fillStyle = '#3a2a1a';
     sx.fillText(def.name, cx, py + 10 * S + 24 * k5 + 12 * S);
     font(4.6 * S, 'italic', 'Georgia, serif');
+    const qw = sx.measureText(def.quote).width;
+    if (qw > pw * 0.94) font(4.6 * S * pw * 0.94 / qw, 'italic', 'Georgia, serif');
     sx.fillStyle = '#5a4a3a';
     sx.fillText(def.quote, cx, py + 10 * S + 24 * k5 + 22 * S);
   });

@@ -240,7 +240,7 @@ const LEVELS = [
 
       // Heia gjestgiveri ved Grong.
       b.ground(51, 80, 9);
-      b.flag(52, 9);
+      b.flag(51, 9);
       b.decor('sign', 54, 9, { label: 'HEIA GJESTGIVERI' });
       b.decor('gjestgiveri', 56, 9);
       b.npc(62, 9, 'ranum', ['«Kanskje det blir elgkarbonader med tyttebærsyltetøy?»', '«For et imponerende elghode!»']);
@@ -263,7 +263,7 @@ const LEVELS = [
 
       // Rørvik ysteri.
       b.ground(96, 126, 9);
-      b.flag(98, 9);
+      b.flag(97, 9);
       b.decor('sign', 100, 9, { label: 'RØRVIK YSTERI' });
       b.decor('ysteri', 103, 9);
       b.block(101, 103, 8);
@@ -273,7 +273,7 @@ const LEVELS = [
       b.enemy('kvalme', 112, 6, { range: 3 });
       b.enemy('kvalme', 121, 5, { range: 3 });
       b.ground(123, 126, 7, 'S');
-      b.decor('spruce', 119, 8);
+      b.decor('spruce', 119, 9);
 
       // Morten Namsvatn's mountain farm.
       b.ground(129, 150, 9);
@@ -293,14 +293,14 @@ const LEVELS = [
           b.ground(0, 20, 9);
           b.decor('doorway', 1, 9);
           b.door(1, 9, 'main', { dx: 1 });
-          b.decor('plaque', 4, 4, { label: 'STEINKJER BAKERI' });
+          b.decor('plaque', 4, 5, { label: 'STEINKJER BAKERI' });
           b.decor('window', 4, 8);
           b.block(9, 14, 8, 'C');
           b.decor('kasse', 12, 8);
           b.plat(14, 19, 6);
           b.decor('breads', 14, 6);
           b.plat(7, 13, 3);
-          b.decor('breads', 10, 3);
+          b.decor('breads', 9, 3);
           b.item(8, 2, 'tekake');
           b.npc(16, 9, 'baker', ['«Steinkjer-tekak – visstnok landets beste!»', '«Den øverste hylla, gutt!»']);
           return b.done();
@@ -551,7 +551,7 @@ const LEVELS = [
       b.ground(36, 118, 9);
       b.flag(37, 9);
       b.narr(39, 'Vi måtte fjerne gammelt bjørkeris fra jordgolvet og legge utover friskt, nyskåret ris.');
-      for (const x of [40, 46, 53, 60, 71, 79, 88, 94, 100]) b.decor('birch', x, 9);
+      for (const x of [40, 46, 53, 60, 70, 79, 88, 94, 100]) b.decor('birch', x, 9);
       b.plat(42, 45, 6); b.item(43, 5, 'ris');
       b.plat(49, 53, 5); b.item(51, 4, 'ris');
       b.item(56, 8, 'ris');
@@ -607,8 +607,8 @@ const LEVELS = [
       ]);
       b.decor('sign', 3, 36, { label: 'ROKJIKJIN' });
       for (const x of [0, 5, 13, 15]) b.decor('birch', x, x < 8 ? 36 : 31);
-      b.decor('bush', 21, 26); b.decor('bush', 24, 26); b.decor('rock', 32, 20);
-      for (const [x, row] of [[38, 15], [40, 15], [46, 11], [48, 11], [55, 6]]) b.decor('rock', x, row);
+      b.decor('bush', 21, 26); b.decor('bush', 24, 26); b.decor('rock', 31, 20);
+      for (const [x, row] of [[38, 15], [40, 15], [46, 11], [55, 6]]) b.decor('rock', x, row);
       b.narr(2, 'Rokjikjin stakk opp over landskapet som hodet til et troll. Det endte med at jeg tok turen aleine.');
       b.narr(18, 'Rokjikjin hadde ei temmelig bratt oppstigning.');
       b.narr(42, 'Mot toppen var det bare ei steinur med store steinblokker.');

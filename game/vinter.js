@@ -125,5 +125,5 @@
     }
   };
 
-  VIN.onDrawText = L => drawEntityBubbles(L.foxes, L.camX, L.camY);
+  VIN.speakers = L => L.foxes;
 })();

@@ -100,7 +100,7 @@ MODES.frogger = {
     }
     drawHUD();
     if (L.caption) drawCaption();
-    // A gentle hint at the start.
+    // A gentle hint at the start, up top: the player starts on the bottom row.
     if (L.t < 360 && !L.done) {
       font(4.6 * S, 'bold');
       sx.textAlign = 'center';
@@ -108,9 +108,9 @@ MODES.frogger = {
       sx.lineWidth = Math.max(2, S * 0.8);
       sx.strokeStyle = 'rgba(20,22,30,0.85)';
       const hint = byInput('↑ ↓ ← →  ett hopp per trykk', 'Styrekorset: ett hopp per trykk');
-      sx.strokeText(hint, screen.width / 2, screen.height - 8 * S);
+      sx.strokeText(hint, screen.width / 2, 30 * S);
       sx.fillStyle = '#ffe14a';
-      sx.fillText(hint, screen.width / 2, screen.height - 8 * S);
+      sx.fillText(hint, screen.width / 2, 30 * S);
       sx.globalAlpha = 1;
       sx.textAlign = 'left';
     }
