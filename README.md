@@ -43,7 +43,7 @@ playing, the HUD shows the running score: 100 per item the chapter needs, 150 pe
 to 1000 for speed against its par time (`PAR` in `game/scores.js`).
 
 Scores are shared through Firestore in the Firebase project `godfisktjonna`
-(`game/scores-config.js`). `firestore.rules` lets anyone read the lists and add a valid score,
+(`game/scores-config.js`, no API key needed). `firestore.rules` lets anyone read the lists and add a valid score,
 but not change or delete one. Remove unwanted entries in the
 [Firebase console](https://console.firebase.google.com/project/godfisktjonna/firestore/databases/-default-/data).
 Deploy rule changes with `npx firebase-tools deploy --only firestore:rules`. URLs with debug

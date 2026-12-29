@@ -57,7 +57,7 @@ const scores = (() => {
   const cfg = typeof SCORES_CONFIG !== 'undefined' ? SCORES_CONFIG : {};
   // Debug parameters (jumping to a chapter, giving items, ...) don't count.
   const testMode = [...params.keys()].some(k => !['touch', 'crawl', 'nocrawl', 'char'].includes(k));
-  const online = !!(cfg.projectId && cfg.apiKey && typeof fetch !== 'undefined');
+  const online = !!(cfg.projectId && typeof fetch !== 'undefined');
   const base = `https://firestore.googleapis.com/v1/projects/${cfg.projectId}/databases/(default)/documents`;
   const store = (() => { try { return window.localStorage || null; } catch (e) { return null; } })();
   const getJSON = (k, d) => { try { return JSON.parse(store.getItem(k)) || d; } catch (e) { return d; } };
@@ -67,7 +67,7 @@ const scores = (() => {
   // Firestore's typed JSON.
   const enc = v => typeof v === 'string' ? { stringValue: v } : Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
   const dec = f => f.stringValue ?? (f.integerValue != null ? +f.integerValue : f.doubleValue ?? f.timestampValue ?? null);
-  const api = (path, body) => fetch(`${base}${path}?key=${cfg.apiKey}`, {
+  const api = (path, body) => fetch(base + path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   }).then(r => r.ok ? r.json() : r.text().then(t => Promise.reject(new Error(r.status + ' ' + t))));
 
