@@ -128,6 +128,7 @@ MODES.maze = {
       return;
     }
     if (L.cut > 0) L.cut--;
+    if (L.nagT > 0) L.nagT--;
     else mazeMove(p);
     mazeFollow(fr);
     mazePick(p);
@@ -284,7 +285,8 @@ function mazeProgress(p, fr) {
   if (mazeInCell(p, L.startCell) && L.phase !== 'pick' && L.phase !== 'fishing') {
     const missing = reqMissing();
     if (missing.length) {
-      if (!p.bubble) say(fr, L.def.reqMsg || '«Vi mangler noe…»', 150);
+      // Once, then again a while after it fades (not every frame: that restarts the bubble and its blip).
+      if (!fr.bubble && !(L.nagT > 0)) { say(fr, L.def.reqMsg || '«Vi mangler noe…»', 150); L.nagT = 400; }
     } else {
       L.done = 1;
       say(p, L.def.winSay, 200);

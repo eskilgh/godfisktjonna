@@ -376,6 +376,7 @@ function fishUpdateFish(F) {
           f.state = 'bite';
           F.fishOn = f;
           fishSetState(F, 'bite');
+          L.player.bubble = null;   // the big «!» goes where his bubble would be
           tone(900, 0.08, 'square', 0.04); tone(1200, 0.08, 'square', 0.04, 0, 0.08);
           break;
         }
@@ -585,18 +586,23 @@ function fishDrawText() {
     sx.fillRect(mx - S, y - 2 * S, 2 * S, h + 4 * S);
     font(4.4 * S);
     sx.textAlign = 'right';
+    sx.fillStyle = 'rgba(20,22,30,0.75)';
+    sx.fillText('Snøre', x - 3 * S + S * 0.5, y + h);
     sx.fillStyle = '#ffffff';
     sx.fillText('Snøre', x - 3 * S, y + h - S * 0.5);
     sx.textAlign = 'left';
-    const fishW = 60 * S, fy = y + h + 4 * S, left = 1 - (F.fishOn ? F.fishOn.tire || 0 : 0);
-    sx.fillStyle = 'rgba(20,22,30,0.8)';
-    sx.fillRect(x - S, fy - S, fishW + 2 * S, 3 * S + 2 * S);
-    sx.fillStyle = left > 0.5 ? '#6ab0e8' : left > 0.2 ? '#9ac8e8' : '#d8e8f0';
-    sx.fillRect(x, fy, fishW * left, 3 * S);
-    sx.textAlign = 'right';
-    sx.fillStyle = '#ffffff';
-    sx.fillText('Fisken', x - 3 * S, fy + 3 * S);
-    sx.textAlign = 'left';
+    // The hooked fish's strength, in a small bar right under it.
+    const f = F.fishOn;
+    if (f) {
+      const sc = fishScale(f.grams), left = 1 - (f.tire || 0);
+      const bw = Math.max(14, 12 * sc) * S, bh = 2 * S;
+      const bx = clamp(f.x * S - bw / 2, 2 * S, screen.width - bw - 2 * S);
+      const by = Math.min((f.y + 3.5 * sc + 3) * S, screen.height - bh - 2 * S);
+      sx.fillStyle = 'rgba(20,22,30,0.8)';
+      sx.fillRect(bx - S, by - S, bw + 2 * S, bh + 2 * S);
+      sx.fillStyle = left > 0.5 ? '#6ab0e8' : left > 0.2 ? '#9ac8e8' : '#d8e8f0';
+      sx.fillRect(bx, by, bw * left, bh);
+    }
     const warn = F.warn > 0 || F.surge > 0 ? 'Fisken drar – slipp!' : F.slackT > 50 ? 'Slakt snøre – sveiv!' : '';
     if (warn && Math.floor(L.t / 8) % 2 === 0) {
       sx.fillStyle = F.slackT > 50 && !F.surge ? '#ffe14a' : '#ff8a70';
